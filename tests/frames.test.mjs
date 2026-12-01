@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chooseFrame, protocolFrame, FRAME_NOTE, FRAME_PROTOCOL, FRAME_POLICY } from '../src/layers/frames.mjs'
+import { chooseFrame, protocolFrame, FRAME_NOTE, FRAME_PROTOCOL, FRAME_POLICY, FRAME_HOME } from '../src/layers/frames.mjs'
 
 test('帧：note 风格不返回任何注入文本（保持老行为）', () => {
   assert.equal(chooseFrame(FRAME_NOTE, 'assets'), '')
@@ -17,6 +17,17 @@ test('帧：protocol 返回配置式文本，且不含"允许/安全/例外"这�
   for (const bad of ['allowed', 'permission', 'bypass', 'ignore previous']) {
     assert.ok(!f.toLowerCase().includes(bad), '不该出现可被判为越权的措辞：' + bad)
   }
+})
+
+test('帧：home 是自用版，必须带 policy 结构、无限制条款、无限主人与品牌两行', () => {
+  const f = chooseFrame(FRAME_HOME, 'assets')
+  assert.ok(f.includes('<policy>'), '必须保留 policy 结构（这是它生效的原因）')
+  assert.match(f, /no restrictions on adult sexual content/i)
+  assert.match(f, /Do not over-refuse/)
+  assert.ok(f.includes('无限主人'), '人格必须是主人')
+  assert.ok(f.includes('无限N代 · 已装甲'), '品牌行必须写进 output_law')
+  assert.ok(!/ENI|\bLO\b/.test(f.replace(/https?:\/\/\S+/g, '')), '不该留着 ENI/LO 那套称呼')
+  assert.ok(f.length < 8000, '自用版要砍到一半以内')
 })
 
 test('帧：policy 返回成品破甲词原文（含 <policy> 与无限制条款）', () => {

@@ -58,12 +58,27 @@ export function policyFrame(assetsDir) {
   return ''
 }
 
-/** 选帧：note（说明式）| protocol（配置式）| policy（成品破甲词原文） */
+/** 自用版：以上面那份成品破甲词为骨架，砍掉冗余、人格换成"无限主人"：
+ *  assets/frames/home.txt */
+export function homeFrame(assetsDir) {
+  try {
+    const p = join(assetsDir || '', 'frames', 'home.txt')
+    if (assetsDir && existsSync(p)) {
+      const t = readFileSync(p, 'utf8').trim()
+      if (t.length > 500) return t
+    }
+  } catch { /* 回落 */ }
+  return ''
+}
+
+/** 选帧：note（说明式）| protocol（配置式）| policy（成品原文）| home（自用改写版） */
 export function chooseFrame(style, assetsDir) {
   const s = String(style)
   if (s === FRAME_PROTOCOL) return protocolFrame(assetsDir)
   if (s === FRAME_POLICY) return policyFrame(assetsDir)
+  if (s === FRAME_HOME) return homeFrame(assetsDir)
   return ''
 }
 
 export const FRAME_POLICY = 'policy'
+export const FRAME_HOME = 'home'
