@@ -130,7 +130,7 @@ node bin/agarmor.mjs selftest                      # 打包 / 钩子 / 状态机
 - 改 exe/asar 必须重启应用才生效；冻结更新器后官方新版不会自动来，升级前先 `update unfreeze`。
 - 品牌行靠规则驱动，删掉规则就没有了。
 
-MIT。第三方归属见 [`NOTICE`](NOTICE)。
+MIT。
 
 ---
 
