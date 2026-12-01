@@ -1,4 +1,4 @@
-﻿# 无限N代-反重力 · 安装
+# 无限N代-反重力 · 安装
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
@@ -65,9 +65,16 @@ Write-Host '[*] 开始安装（规则 / 钩子 / 端点改道 / 角标 / 判官�
 & node $Cli install --apply --force
 if ($LASTEXITCODE -ne 0) { Fail '安装过程中有层没打上（看上面输出）。' '可以直接重跑本安装，已对齐的层会自动跳过。' }
 
-# 5) 起代理（改道必须有它）
+# 5) 起代理：这里是硬前置——asar 已经指向本机，代理不活就等于掉登录
 & node $Cli divert start | Out-Null
-Start-Sleep -Seconds 1
+Start-Sleep -Seconds 2
+$ds = (& node $Cli divert status --json 2>$null | Out-String) | ConvertFrom-Json
+if (-not $ds.listening) {
+  Write-Host ''
+  Write-Host '[!] 代理没起来，先把 asar 还原成官方原件（宁可掉装甲，也不掉登录）' -ForegroundColor Yellow
+  & node $Cli rollback --layer=ide --apply | Out-Null
+  Fail '本地代理启动失败，已回滚改道以免账号登不上。' '重跑本安装；仍失败就 卸载.cmd 并反馈日志 logs\divert.log。'
+}
 
 # 5.5) 开机自启（重启后代理不在，IDE 会报账号错）
 try {

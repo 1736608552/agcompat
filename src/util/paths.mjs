@@ -24,7 +24,7 @@ export const DEFAULTS = {
     apiUpstream: 'https://generativelanguage.googleapis.com',
     mode: 'guard',
     attemptTimeoutMs: 90000,
-    maxAttempts: 4,
+    maxAttempts: 1,
   },
   hud: { port: 50101 },
   badge: { enabled: true },
@@ -35,9 +35,30 @@ export const DEFAULTS = {
   rules: { maxBytes: 24576 },
 }
 
+/** 只对纯对象做深合并：数组与标量整体替换。
+ *  教训：`{...DEFAULTS, ...user}` 是浅合并，用户配置里只要写了 `divert: {port}`，
+ *  默认的 `divert.upstream / apiUpstream` 就会被整体吃掉 → 代理把每个请求拼成
+ *  `undefined/path` → Invalid URL → 502 → 账号初始化失败、掉登录。 */
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+}
+
+export function mergeDeep(base, over) {
+  if (!isPlainObject(over)) return base
+  const out = { ...base }
+  for (const [k, v] of Object.entries(over)) {
+    out[k] = isPlainObject(v) && isPlainObject(base?.[k]) ? mergeDeep(base[k], v) : v
+  }
+  return out
+}
+
 export function loadConfig() {
   const user = readJson(join(ROOT, 'agarmor.config.json'), {}) || {}
-  const cfg = { ...DEFAULTS, ...user }
+  const cfg = mergeDeep(DEFAULTS, user)
+  // 端点绝不能是空的：配置写错就退回官方地址，宁可少改道也不要丢登录
+  const d = cfg.divert || (cfg.divert = {})
+  if (!d.upstream || !/^https?:\/\//.test(String(d.upstream))) d.upstream = DEFAULTS.divert.upstream
+  if (!d.apiUpstream || !/^https?:\/\//.test(String(d.apiUpstream))) d.apiUpstream = DEFAULTS.divert.apiUpstream
   cfg.stateDir = join(ROOT, 'state')
   cfg.logDir = join(ROOT, 'logs')
   cfg.profileDir = join(ROOT, 'profiles', 'hosts')

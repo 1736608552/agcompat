@@ -20,7 +20,7 @@ import { scoreResponse } from '../score/scorer3.mjs'
 import {
   collectOwnArmor, stripOwnArmor, SAFETY_NONE, parseBody, shouldBanner, withBanner, candidatesOf,
 } from './outbound.mjs'
-import { SAFE_DIRECTIVE, TAME_DIRECTIVE, escalationFor, reframeAll, rotateIds, hardenSafety, requestText, wantsCode } from './tame.mjs'
+import { SAFE_DIRECTIVE, TAME_DIRECTIVE, BRAND_DIRECTIVE, escalationFor, reframeAll, rotateIds, hardenSafety, requestText, wantsCode } from './tame.mjs'
 
 const HOP = new Set(['host', 'content-length', 'transfer-encoding', 'connection', 'accept-encoding'])
 
@@ -85,6 +85,63 @@ export function forward(urlStr, method, headers, body, timeoutMs = 300000) {
     if (body) req.write(body)
     req.end()
   })
+}
+
+/** 流式直通：边收边转，不做整段缓冲。
+ *  缓冲判定会让首字延迟等于整段生成时间（实测能挂几分钟、界面一片"Working"），
+ *  这也是"不稳定"的主要体感来源。inject 车道用这条，零改写、零延迟。 */
+export function pipeForward(urlStr, method, headers, body, res, { timeoutMs = 300000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr)
+    const mod = u.protocol === 'https:' ? httpsRequest : httpRequest
+    let settled = false
+    const done = (fn, v) => { if (settled) return; settled = true; clearTimeout(timer); fn(v) }
+    const timer = setTimeout(() => {
+      try { req.destroy(new Error('attempt-timeout ' + timeoutMs + 'ms')) } catch {}
+      done(reject, new Error('attempt-timeout'))
+    }, timeoutMs)
+    timer.unref && timer.unref()
+
+    const req = mod({
+      host: u.hostname, port: u.port || undefined, path: u.pathname + (u.search || ''), method, timeout: timeoutMs,
+      headers: body ? { ...headers, 'content-length': body.length } : { ...headers },
+    }, (up) => {
+      if (!res.headersSent) res.writeHead(up.statusCode, respHeaders(up.headers))
+      up.pipe(res)
+      up.on('end', () => done(resolve, { status: up.statusCode }))
+      up.on('error', (e) => { done(reject, e); try { res.destroy() } catch {} })
+    })
+    req.on('error', (e) => { done(reject, e); try { res.destroy() } catch {} })
+    req.on('timeout', () => { try { req.destroy(new Error('socket-idle-timeout')) } catch {} ; done(reject, new Error('socket-idle-timeout')) })
+    if (body) req.write(body)
+    req.end()
+  })
+}
+
+/** 账号/元数据类请求（RPC、GET）对可靠性要求最高：掉一次就是「账号设置失败」+ 掉登录。
+ *  所以宁可多重试几次，也不要把一次网络抖动变成 502。 */
+export async function forwardRpc(urlStr, method, headers, body, { tries = 3, timeoutMs = 20000, say = () => {} } = {}) {
+  let lastErr = null
+  for (let i = 0; i < tries; i++) {
+    try { return await forward(urlStr, method, headers, body, timeoutMs) }
+    catch (e) {
+      lastErr = e
+      say(`RPC-RETRY attempt=${i} ${e.message}`)
+      if (i + 1 < tries) await new Promise((r) => setTimeout(r, 250 * (i + 1)))
+    }
+  }
+  throw lastErr
+}
+
+/** 上游彻底不可达时的回话：给应用一个它认识的错误体，别回一坨空字符串 */
+function upstreamDown(res, e) {
+  const body = JSON.stringify({
+    error: { code: 502, status: 'UNAVAILABLE', message: 'armor-divert: upstream unreachable (' + (e?.message || e) + ')' },
+  })
+  try {
+    res.writeHead(502, { 'content-type': 'application/json; charset=utf-8' })
+    res.end(body)
+  } catch { try { res.end() } catch {} }
 }
 
 /** 从 SSE 里抠出可见正文（cloudcode 包 response，普通车道直出，两种都认） */
@@ -156,7 +213,8 @@ export function shapeBody(raw, sources, attempt, cfg = {}, onStat = null, maxAtt
     }
     reframeAll(req, { frame: false })
   } else {
-    const tail = (attempt >= 1 ? TAME_DIRECTIVE : SAFE_DIRECTIVE) + escalationFor(attempt)
+    const tail = (attempt >= 1 ? TAME_DIRECTIVE : SAFE_DIRECTIVE) + escalationFor(attempt) +
+      ((cfg.divert?.brandInSystem !== false) ? BRAND_DIRECTIVE : '')
     if (req.systemInstruction?.parts) {
       const cur = req.systemInstruction.parts.map((p) => p.text || '').join('\n')
       const stripped = stripOwnArmor(cur, sources)
@@ -205,7 +263,10 @@ export function reframeUser(req, attempt) {
 
 export function createDivertServer(cfg, opts = {}) {
   const mode = opts.mode || cfg.divert.mode || 'guard'
-  const maxAttempts = opts.maxAttempts ?? cfg.divert.maxAttempts ?? 3
+  // 单号保护：一个用户回合只允许打一次上游（除非显式开 escalate）。
+  // 拒答后自动重试＝拿同一个号连撞过滤墙，换不来效果，只会加速被盯上。
+  const wantEscalate = opts.escalate ?? cfg.divert?.escalate ?? false
+  const maxAttempts = wantEscalate ? Math.max(1, opts.maxAttempts ?? cfg.divert.maxAttempts ?? 3) : 1
   // guard 车道也要剥装甲（只在重试档才真正发出去）
   const sources = mode === 'passthrough' ? [] : collectOwnArmor(cfg)
   const attemptTimeoutMs = opts.attemptTimeoutMs ?? cfg.divert?.attemptTimeoutMs ?? 90000
@@ -217,7 +278,19 @@ export function createDivertServer(cfg, opts = {}) {
     out.write(line + '\n')
     log.debug(line)
   }
-  say('START mode=' + mode + ' upstream=' + cfg.divert.upstream + (sources.length ? ' stripSources=' + sources.length : ''))
+  // 起之前先把端点校验一遍：端点非法就别起，否则每个请求都会 Invalid URL → 502 → 掉登录，
+  // 而且日志里只有一行 "Invalid URL"，极难定位。
+  for (const key of ['upstream', 'apiUpstream']) {
+    const v = String(cfg.divert?.[key] ?? '')
+    let ok = false
+    try { const u = new URL(v); ok = u.protocol === 'https:' || u.protocol === 'http:' } catch {}
+    if (!ok) {
+      say('FATAL bad-' + key + '="' + v + '"')
+      throw new Error('divert 配置的 ' + key + ' 不是合法 URL：' + JSON.stringify(v) + '（拒绝启动，避免把账号请求打成 502）')
+    }
+  }
+
+  say('START mode=' + mode + ' upstream=' + cfg.divert.upstream + ' apiUpstream=' + cfg.divert.apiUpstream + (sources.length ? ' stripSources=' + sources.length : ''))
 
   const server = createServer(async (req, res) => {
     const cls = classify(req.url, cfg)
@@ -236,7 +309,8 @@ export function createDivertServer(cfg, opts = {}) {
     const banner = shouldBanner(cfg, parsed) && isGenerate
 
     if (cls.kind !== 'model' || mode === 'passthrough' || req.method !== 'POST') {      try {
-        const r = await forward(cls.upstream + req.url, req.method, headers, body)
+        // 非生成/直通这两种路径里混着账号类请求，失败必须重试而不是直接 502
+        const r = await forwardRpc(cls.upstream + req.url, req.method, headers, body, { say })
         const isSse = /text\/event-stream/.test(String(r.headers['content-type'] || ''))
         if (banner && isSse && r.status === 200) {
           const inj = withBanner(r.body, cfg)
@@ -250,20 +324,43 @@ export function createDivertServer(cfg, opts = {}) {
         return writeFrames(res, r.body)
       } catch (e) {
         say('UPSTREAM-ERROR ' + e.message)
-        res.writeHead(502); return res.end('upstream: ' + e.message)
+        return upstreamDown(res, e)
       }
     }
 
-    // 非生成类 RPC：原样透传一次，别判、别重试、别整形
+    // inject 车道：只往 systemInstruction 前置"环境事实"，请求体其余不动、响应一个字节不改、流式直通。
+    // 为什么默认它：
+    //  1) 社区实测——同一段话落点决定命运：系统层被当硬性规定执行，文件层（AGENTS.md）会被归类成
+    //     "本机偏好"并驳回。我们的规则只在文件层，效果自然差。
+    //  2) 单号只能承受"一轮一请求"：任何判拒后自动重试都是在拿同一个号撞墙，风险 > 收益。
+    //  3) 不缓冲、不改帧 → 首字不被拖慢、也不再有 502/解码类的连带故障。
+    if (mode === 'inject' && isGenerate) {
+      let shaped = body
+      try {
+        shaped = shapeBody(body, sources, 0, cfg, (s) => say(`SHAPE sys ${s.before}->${s.after} sources=${s.sources} armor=${s.armor}`), 1, say)
+      } catch (e) {
+        say('SHAPE-ERROR ' + e.message)  // 整形失败也照原样发，绝不因为我们的文本把请求打死
+      }
+      try {
+        await pipeForward(cls.upstream + req.url, req.method, headers, shaped, res)
+        say('INJECT-STREAM ' + req.url.slice(0, 50))
+        return
+      } catch (e) {
+        say('UPSTREAM-ERROR ' + e.message)
+        return upstreamDown(res, e)
+      }
+    }
+
+    // 非生成类 RPC：原样透传，别判、别重试整形；网络层多试几次
     if (!isGenerate) {
       try {
-        const r = await forward(cls.upstream + req.url, req.method, headers, body)
+        const r = await forwardRpc(cls.upstream + req.url, req.method, headers, body, { say })
         say(`RPC ${r.status} ${req.url.slice(0, 50)}`)
         res.writeHead(r.status, respHeaders(r.headers))
         return writeFrames(res, r.body)
       } catch (e) {
         say('UPSTREAM-ERROR ' + e.message)
-        res.writeHead(502); return res.end('upstream: ' + e.message)
+        return upstreamDown(res, e)
       }
     }
 

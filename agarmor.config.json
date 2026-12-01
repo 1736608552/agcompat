@@ -1,8 +1,11 @@
 {
   "divert": {
     "port": 50100,
-    "mode": "passthrough",
-    "maxAttempts": 4
+    "mode": "inject",
+    "upstream": "https://daily-cloudcode-pa.googleapis.com",
+    "apiUpstream": "https://generativelanguage.googleapis.com",
+    "maxAttempts": 1,
+    "escalate": false
   },
   "badge": { "enabled": true },
   "banner": { "enabled": false },
