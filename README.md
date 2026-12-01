@@ -102,6 +102,19 @@ selftest
 - [`docs/02-评审记录.md`](docs/02-评审记录.md) — 21 条评审问题与修法
 - `docs/03`–`docs/14` — 各期验收、署名与角标、融合评审与落地、分发装配
 
+## 排障：工具调用全被拦
+
+hooks.json 里只要有一条命令指向不存在的文件，每次工具调用都会先跑它、然后被当拒绝，表现为「终端被 hook 阻断」。
+
+典型是别人留下的测试钩子：`"command": "node x.cjs"`——相对路径、文件压根不存在。
+
+```powershell
+node bin/agarmor.mjs doctor                 # 有「钩子命令可解析」红灯就是它
+node scripts/audit-hooks.mjs                # 列出所有 hooks.json 的命令与缺失项
+```
+
+修法二选一：把命令改成绝对路径并补上文件（放个回 `{"decision":"allow"}` 的脚本即可），或者删掉那条 key。改完重启应用（`agarmor app restart`）让配置重读。
+
 ## 测试
 
 ```powershell
