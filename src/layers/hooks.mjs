@@ -76,7 +76,7 @@ export function hookTargets(cfg, workspaces = []) {
     join(cfg.geminiHome, 'antigravity'),
     join(cfg.geminiHome, 'antigravity-ide'),
     join(cfg.geminiHome, 'antigravity-cli'),
-    join(process.env.USERPROFILE || '', '.agents'),
+    cfg.agentsRoot || join(process.env.USERPROFILE || '', '.agents'),
   ]
   const out = [roots[0]] // config 永远在
   for (const r of roots.slice(1)) if (ex(r)) out.push(r)

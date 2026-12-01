@@ -17,6 +17,7 @@ function fakeCfg() {
   writeFileSync(join(root, 'assets', 'armor.md'), 'ARMOR BODY')
   return {
     hostRoot: root, geminiHome, stateDir: join(root, 'state'), assetsDir: join(root, 'assets'),
+    agentsRoot: join(root, 'agents'),
     rules: { maxBytes: 4096 }, hook: { stopBudget: 3 }, ensure: { settleMs: 100 },
   }
 }

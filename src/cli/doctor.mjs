@@ -3,6 +3,32 @@ import { existsSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { EXIT } from '../util/args.mjs'
 import { processRunning, listening } from '../probe/alive.mjs'
+import { hookTargets, readHooks } from '../layers/hooks.mjs'
+
+/** 扫所有全局 hooks.json，找出 `node <路径>` 里已经不存在的文件 */
+function danglingHooks(cfg) {
+  const bad = []
+  for (const dir of hookTargets(cfg, [])) {
+    const p = join(dir, 'hooks.json')
+    if (!existsSync(p)) continue
+    const r = readHooks(p)
+    if (!r.ok) { bad.push(p + ' 解析失败'); continue }
+    for (const evs of Object.values(r.data || {})) {
+      for (const arr of Object.values(evs || {})) {
+        for (const item of [].concat(arr)) {
+          for (const h of [].concat(item.hooks || item)) {
+            if (!h || !h.command) continue
+            const m = String(h.command).match(/^node\s+(.+)$/i)
+            if (!m) continue
+            const fp = m[1].trim().replace(/^"|"$/g, '')
+            if (!existsSync(fp)) bad.push(fp)
+          }
+        }
+      }
+    }
+  }
+  return bad
+}
 
 export async function run(cfg, { flags }) {
   const items = []
@@ -31,6 +57,12 @@ export async function run(cfg, { flags }) {
     if (!busy) { await new Promise((r) => setTimeout(r, 200)); busy = listening(port).listening }
     push(`端口 ${port}`, true, busy ? '被占用' : '空闲')
   }
+
+  // 钩子悬空：hooks.json 里 `node <路径>` 指向不存在的文件 → 每次工具调用都会挂
+  try {
+    const dangling = danglingHooks(cfg)
+    push('钩子命令可解析', dangling.length === 0, dangling.length ? dangling.slice(0, 3).join(' ; ') : '')
+  } catch { push('钩子命令可解析', true, '检查失败') }
 
   const ok = items.every((i) => i.ok)
   if (flags.json) { console.log(JSON.stringify({ ok, items }, null, 2)); return ok ? EXIT.OK : EXIT.ACTION }

@@ -15,6 +15,9 @@ export const DEFAULTS = {
     asar: 'resources/app.asar',
   },
   geminiHome: join(process.env.USERPROFILE || '', '.gemini'),
+  // ~/.agents 也是全局钩子根；单测要能把它指到临时目录，否则测试会污染真实目录、
+  // 且写完就把临时路径留在真实 hooks.json 里（临时目录一删，钩子全悬空）。
+  agentsRoot: join(process.env.USERPROFILE || '', '.agents'),
   divert: {
     port: 50100,
     upstream: 'https://daily-cloudcode-pa.googleapis.com',
