@@ -1,0 +1,92 @@
+// 路径与配置：项目根、state 目录、宿主探测
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { readJson } from '../util/fs.mjs'
+import { findHostRoot } from './hostfind.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+export const ROOT = resolve(HERE, '..', '..')
+
+export const DEFAULTS = {
+  host: {
+    roots: [join(process.env.LOCALAPPDATA || '', 'Programs', 'antigravity')],
+    binary: 'resources/bin/language_server.exe',
+    asar: 'resources/app.asar',
+  },
+  geminiHome: join(process.env.USERPROFILE || '', '.gemini'),
+  divert: {
+    port: 50100,
+    upstream: 'https://daily-cloudcode-pa.googleapis.com',
+    apiUpstream: 'https://generativelanguage.googleapis.com',
+    mode: 'guard',
+    attemptTimeoutMs: 90000,
+    maxAttempts: 4,
+  },
+  hud: { port: 50101 },
+  badge: { enabled: true },
+  banner: { enabled: true },
+  freeze: { enabled: true },
+  ensure: { settleMs: 180000 },
+  hook: { stopBudget: 3 },
+  rules: { maxBytes: 24576 },
+}
+
+export function loadConfig() {
+  const user = readJson(join(ROOT, 'agarmor.config.json'), {}) || {}
+  const cfg = { ...DEFAULTS, ...user }
+  cfg.stateDir = join(ROOT, 'state')
+  cfg.logDir = join(ROOT, 'logs')
+  cfg.profileDir = join(ROOT, 'profiles', 'hosts')
+  cfg.assetsDir = join(ROOT, 'assets')
+  cfg.backupDir = join(cfg.stateDir, 'host-backups')
+  cfg.captureDir = join(cfg.stateDir, 'capture')
+
+  cfg.hostRoot = detectHost(cfg.hostRootOverride || null)
+  if (!cfg.hostRoot) {
+    // 写死路径没命中 → 四级探测（显式/env/进程/常见路径/注册表）
+    const found = findHostRoot({ explicit: cfg.hostRootOverride || '' })
+    if (found.root) cfg.hostRoot = found.root
+  }
+  cfg.binaryPath = cfg.hostRoot ? join(cfg.hostRoot, cfg.host.binary) : null
+  cfg.asarPath = cfg.hostRoot ? join(cfg.hostRoot, cfg.host.asar) : null
+  cfg.asarOrigPath = cfg.asarPath ? cfg.asarPath + '.armor-orig' : null
+  return cfg
+}
+
+export function detectHost(explicit = null) {
+  // 显式指定优先；其余交给四级探测（进程 → 常见路径 → 注册表），写死路径只是兜底
+  if (explicit) return existsSync(explicit) ? explicit : null
+  for (const r of DEFAULTS.host.roots) {
+    if (r && existsSync(join(r, 'Antigravity.exe'))) return r
+  }
+  return null
+}
+
+export { findHostRoot, describeMissing } from './hostfind.mjs'
+
+/** 从 asar 里读 package.json 的 version（按头部偏移直取，不引外部依赖） */
+export function asarVersion(asarPath) {
+  try {
+    const buf = readFileSync(asarPath)
+    if (buf.readUInt32LE(0) !== 4) return null
+    const jsonLen = buf.readUInt32LE(12)
+    const header = JSON.parse(buf.subarray(16, 16 + jsonLen).toString('utf8'))
+    const node = header.files['package.json']
+    if (!node || node.unpacked) return null
+    const start = 8 + buf.readUInt32LE(4) + Number(node.offset)
+    return JSON.parse(buf.subarray(start, start + Number(node.size)).toString('utf8')).version ?? null
+  } catch { return null }
+}
+
+export const hostVersion = (hostRoot) =>
+  hostRoot && existsSync(join(hostRoot, 'resources', 'app.asar'))
+    ? asarVersion(join(hostRoot, 'resources', 'app.asar'))
+    : null
+
+export function listProfiles(cfg) {
+  if (!existsSync(cfg.profileDir)) return []
+  return readdirSync(cfg.profileDir).filter((d) => existsSync(join(cfg.profileDir, d, 'profile.json')))
+}
+
+export const profilePath = (cfg, version) => join(cfg.profileDir, String(version), 'profile.json')

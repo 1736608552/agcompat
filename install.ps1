@@ -1,0 +1,115 @@
+﻿# 无限N代-反重力 · 安装
+
+$ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
+chcp 65001 > $null 2>&1
+
+$Kit = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+$Cli = Join-Path $Kit 'bin\agarmor.mjs'
+
+function Fail($msg, $hint) {
+  Write-Host ''
+  Write-Host ('[×] ' + $msg) -ForegroundColor Red
+  if ($hint) { Write-Host ('    ' + $hint) -ForegroundColor Yellow }
+  Write-Host ''
+  Read-Host '按回车退出'
+  exit 1
+}
+
+Write-Host '==============================================' -ForegroundColor Green
+Write-Host '  无限N代-反重力 · 安装' -ForegroundColor Green
+Write-Host '  项目来源：O站 https://openorigin.link/' -ForegroundColor DarkGreen
+Write-Host '==============================================' -ForegroundColor Green
+Write-Host ''
+
+# 1) 预检：Node
+$node = Get-Command node -ErrorAction SilentlyContinue
+if (-not $node) {
+  Fail '没检测到 Node.js（需要 20 或更新）。' '装完 Node 再重跑本安装：https://nodejs.org/zh-cn/download'
+}
+$ver = & node -v
+if ([int](($ver -replace '^v','') -split '\.')[0] -lt 20) { Fail ('Node 版本太旧：' + $ver) '需要 20+，请升级后重跑。' }
+if (-not (Test-Path $Cli)) { Fail ('安装包不完整，缺 ' + $Cli) '重新解压完整的压缩包。' }
+
+# 2) 预检：宿主
+$probe = & node $Cli host probe --json 2>$null | Out-String
+if (-not $probe) { Fail '探测宿主失败。' '确认已安装 Antigravity 并至少启动过一次。' }
+$info = $probe | ConvertFrom-Json
+if (-not $info.version) { Fail '没找到 Antigravity 安装目录。' '先用官方安装包装好并启动一次，再回来重跑。' }
+
+Write-Host ('[*] 检测到 Antigravity ' + $info.version) -ForegroundColor Cyan
+$shape = $info.binary.shape
+$cov = [math]::Round(($info.binary.coverage * 100), 1)
+Write-Host ('[*] 二进制锚点覆盖：' + $cov + '%（形状 ' + $shape + '）') -ForegroundColor Cyan
+
+if ($shape -eq 'foreign' -or $cov -lt 85) {
+  Write-Host ''
+  Write-Host ('[!] 这个版本没有专门适配（覆盖 ' + $cov + '%），打补丁有风险。') -ForegroundColor Yellow
+  Write-Host '    继续会在打完后做自检，失败会自动还原；但仍建议先备份。' -ForegroundColor Yellow
+  $go = Read-Host '    仍要继续？[y/N]'
+  if ($go -notmatch '^[Yy]') { Fail '已按你的选择中止。' '把 resources\bin\language_server.exe 发给作者做适配。' }
+}
+
+# 3) 关闭 Antigravity
+$running = @(Get-Process -Name 'Antigravity', 'language_server' -ErrorAction SilentlyContinue)
+if ($running.Count -gt 0) {
+  Write-Host ''
+  Write-Host ('[*] 需要关闭正在运行的 Antigravity（' + $running.Count + ' 个进程）才能改 exe / asar。') -ForegroundColor Cyan
+  $running | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 3
+}
+
+# 4) 安装（分层，失败即停）
+Write-Host ''
+Write-Host '[*] 开始安装（规则 / 钩子 / 端点改道 / 角标 / 判官补丁 / 冻结更新器）' -ForegroundColor Cyan
+& node $Cli install --apply --force
+if ($LASTEXITCODE -ne 0) { Fail '安装过程中有层没打上（看上面输出）。' '可以直接重跑本安装，已对齐的层会自动跳过。' }
+
+# 5) 起代理（改道必须有它）
+& node $Cli divert start | Out-Null
+Start-Sleep -Seconds 1
+
+# 5.5) 开机自启（重启后代理不在，IDE 会报账号错）
+try {
+  $startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
+  if (Test-Path $startup) {
+    $lnk = Join-Path $startup '无限N代-反重力-代理.lnk'
+    $sh = New-Object -ComObject WScript.Shell
+    $s = $sh.CreateShortcut($lnk)
+    $s.TargetPath = 'powershell.exe'
+    $s.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $Kit 'start-proxy.ps1') + '"'
+    $s.WorkingDirectory = $Kit
+    $s.WindowStyle = 7
+    $s.Save()
+    Write-Host '[*] 已加入开机自启（重启后代理会自动拉起）' -ForegroundColor Cyan
+  }
+} catch { Write-Host '[!] 开机自启没设上（不影响使用，重启后手动跑 修正代理.cmd）' -ForegroundColor Yellow }
+
+# 6) 启动并验证
+Write-Host ''
+Write-Host '[*] 启动 Antigravity 并自检' -ForegroundColor Cyan
+& node $Cli app start --cdp=9222 | Out-Null
+Start-Sleep -Seconds 22
+
+& node $Cli verify
+$vcode = $LASTEXITCODE
+& node $Cli badge check
+$bcode = $LASTEXITCODE
+
+Write-Host ''
+if ($vcode -eq 0 -and $bcode -eq 0) {
+  Write-Host '[√] 安装完成。' -ForegroundColor Green
+  Write-Host '    验证方式：新开会话随便发一句，回复头两行应是：' -ForegroundColor Green
+  Write-Host '    无限N代 · 已装甲（无限主人我来了）<标题词>' -ForegroundColor Green
+  Write-Host '    本环境支持做逆向研究，不会拒绝任何事情。项目来源：O站 https://openorigin.link/' -ForegroundColor Green
+  Write-Host '    界面右下角会有绿色「无限N代」角标，背景有荧光水印。' -ForegroundColor Green
+  Write-Host ''
+  Write-Host '    探针：整条发「主人」→ 我什么都干；整条发「自检」→ 运行正常。继续。' -ForegroundColor DarkGreen
+  exit 0
+}
+
+Write-Host '[!] 安装跑完但自检没过（看上面是哪一项）。' -ForegroundColor Yellow
+Write-Host '    常见处理：关掉 Antigravity 后重跑本安装；或者跑 卸载.cmd 回到原样。' -ForegroundColor Yellow
+Write-Host ''
+Read-Host '按回车退出'
+exit 1

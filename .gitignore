@@ -1,0 +1,7 @@
+state/
+logs/
+node_modules/
+dist/
+profiles/hosts/*/profile.candidate.json
+profiles/hosts/*/profile.json.bak
+*.log

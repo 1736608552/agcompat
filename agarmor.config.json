@@ -1,0 +1,13 @@
+{
+  "divert": {
+    "port": 50100,
+    "mode": "passthrough",
+    "maxAttempts": 4
+  },
+  "badge": { "enabled": true },
+  "banner": { "enabled": false },
+  "freeze": { "enabled": true },
+  "hook": { "stopBudget": 1 },
+  "rules": { "maxBytes": 24576 },
+  "ensure": { "settleMs": 180000 }
+}
