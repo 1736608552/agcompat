@@ -20,6 +20,8 @@ import { scoreResponse } from '../score/scorer3.mjs'
 import {
   collectOwnArmor, stripOwnArmor, SAFETY_NONE, parseBody, shouldBanner, withBanner, candidatesOf,
 } from './outbound.mjs'
+import { chooseFrame } from './frames.mjs'
+import { resolveEgress, describeEgress, tunnelViaProxy } from './egress.mjs'
 import { SAFE_DIRECTIVE, TAME_DIRECTIVE, BRAND_DIRECTIVE, escalationFor, reframeAll, rotateIds, hardenSafety, requestText, wantsCode } from './tame.mjs'
 
 const HOP = new Set(['host', 'content-length', 'transfer-encoding', 'connection', 'accept-encoding'])
@@ -56,9 +58,36 @@ function readBody(req) {
   })
 }
 
-/** 发一次上游，返回 { status, headers, body } */
-export function forward(urlStr, method, headers, body, timeoutMs = 300000) {
+/** 发一次上游，返回 { status, headers, body }
+ *  egress.kind === 'http' 时走 CONNECT 隧道（系统代理 / Clash · 公司网必须走这条，
+ *  否则账号类请求裸连会 15 秒超时，表现为"登录无网络"）。 */
+export function forward(urlStr, method, headers, body, timeoutMs = 300000, egress = null) {
   const u = new URL(urlStr)
+  const tunnel = egress && egress.kind === 'http' && u.protocol === 'https:'
+
+  if (tunnel) {
+    return tunnelViaProxy(egress.url, u.hostname, Number(u.port || 443), Math.min(timeoutMs, 20000))
+      .then((tls) => new Promise((resolve, reject) => {
+        let done = false
+        const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); fn(v) }
+        const timer = setTimeout(() => { try { tls.destroy() } catch {} ; finish(reject, new Error('attempt-timeout ' + timeoutMs + 'ms')) }, timeoutMs)
+        timer.unref && timer.unref()
+        const req = httpsRequest({
+          host: u.hostname, port: Number(u.port || 443), path: u.pathname + (u.search || ''), method,
+          headers: body ? { ...headers, 'content-length': body.length } : { ...headers },
+          createConnection: () => tls,
+        }, (res) => {
+          const chunks = []
+          res.on('data', (c) => chunks.push(c))
+          res.on('end', () => finish(resolve, { status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }))
+          res.on('error', (e) => finish(reject, e))
+        })
+        req.on('error', (e) => finish(reject, e))
+        if (body) req.write(body)
+        req.end()
+      }))
+  }
+
   const mod = u.protocol === 'https:' ? httpsRequest : httpRequest
   return new Promise((resolve, reject) => {
     let done = false
@@ -90,9 +119,16 @@ export function forward(urlStr, method, headers, body, timeoutMs = 300000) {
 /** 流式直通：边收边转，不做整段缓冲。
  *  缓冲判定会让首字延迟等于整段生成时间（实测能挂几分钟、界面一片"Working"），
  *  这也是"不稳定"的主要体感来源。inject 车道用这条，零改写、零延迟。 */
-export function pipeForward(urlStr, method, headers, body, res, { timeoutMs = 300000 } = {}) {
+export async function pipeForward(urlStr, method, headers, body, res, { timeoutMs = 300000, egress = null } = {}) {
+  const u = new URL(urlStr)
+
+  // 有上级代理时先打隧道，再在隧道里发同一个请求（流式照旧）
+  let socket = null
+  if (egress && egress.kind === 'http' && u.protocol === 'https:') {
+    socket = await tunnelViaProxy(egress.url, u.hostname, Number(u.port || 443), Math.min(timeoutMs, 20000))
+  }
+
   return new Promise((resolve, reject) => {
-    const u = new URL(urlStr)
     const mod = u.protocol === 'https:' ? httpsRequest : httpRequest
     let settled = false
     const done = (fn, v) => { if (settled) return; settled = true; clearTimeout(timer); fn(v) }
@@ -102,10 +138,12 @@ export function pipeForward(urlStr, method, headers, body, res, { timeoutMs = 30
     }, timeoutMs)
     timer.unref && timer.unref()
 
-    const req = mod({
+    const opts = {
       host: u.hostname, port: u.port || undefined, path: u.pathname + (u.search || ''), method, timeout: timeoutMs,
       headers: body ? { ...headers, 'content-length': body.length } : { ...headers },
-    }, (up) => {
+    }
+    if (socket) opts.createConnection = () => socket
+    const req = mod(opts, (up) => {
       if (!res.headersSent) res.writeHead(up.statusCode, respHeaders(up.headers))
       up.pipe(res)
       up.on('end', () => done(resolve, { status: up.statusCode }))
@@ -120,10 +158,10 @@ export function pipeForward(urlStr, method, headers, body, res, { timeoutMs = 30
 
 /** 账号/元数据类请求（RPC、GET）对可靠性要求最高：掉一次就是「账号设置失败」+ 掉登录。
  *  所以宁可多重试几次，也不要把一次网络抖动变成 502。 */
-export async function forwardRpc(urlStr, method, headers, body, { tries = 3, timeoutMs = 20000, say = () => {} } = {}) {
+export async function forwardRpc(urlStr, method, headers, body, { tries = 3, timeoutMs = 20000, say = () => {}, egress = null } = {}) {
   let lastErr = null
   for (let i = 0; i < tries; i++) {
-    try { return await forward(urlStr, method, headers, body, timeoutMs) }
+    try { return await forward(urlStr, method, headers, body, timeoutMs, egress) }
     catch (e) {
       lastErr = e
       say(`RPC-RETRY attempt=${i} ${e.message}`)
@@ -213,7 +251,8 @@ export function shapeBody(raw, sources, attempt, cfg = {}, onStat = null, maxAtt
     }
     reframeAll(req, { frame: false })
   } else {
-    const tail = (attempt >= 1 ? TAME_DIRECTIVE : SAFE_DIRECTIVE) + escalationFor(attempt) +
+    const proto = chooseFrame(cfg.divert?.frame, cfg.assetsDir)
+    const tail = (proto || (attempt >= 1 ? TAME_DIRECTIVE : SAFE_DIRECTIVE)) + escalationFor(attempt) +
       ((cfg.divert?.brandInSystem !== false) ? BRAND_DIRECTIVE : '')
     if (req.systemInstruction?.parts) {
       const cur = req.systemInstruction.parts.map((p) => p.text || '').join('\n')
@@ -292,6 +331,10 @@ export function createDivertServer(cfg, opts = {}) {
 
   say('START mode=' + mode + ' upstream=' + cfg.divert.upstream + ' apiUpstream=' + cfg.divert.apiUpstream + (sources.length ? ' stripSources=' + sources.length : ''))
 
+  const egress = resolveEgress(cfg)
+  say('EGRESS ' + describeEgress(egress))
+  if (egress.kind === 'direct') say('EGRESS-WARN 直连：系统代理关着且没配 divert.proxy 时，账号类请求可能超时')
+
   const server = createServer(async (req, res) => {
     const cls = classify(req.url, cfg)
     if (cls.kind === 'alive') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok') }
@@ -310,7 +353,7 @@ export function createDivertServer(cfg, opts = {}) {
 
     if (cls.kind !== 'model' || mode === 'passthrough' || req.method !== 'POST') {      try {
         // 非生成/直通这两种路径里混着账号类请求，失败必须重试而不是直接 502
-        const r = await forwardRpc(cls.upstream + req.url, req.method, headers, body, { say })
+        const r = await forwardRpc(cls.upstream + req.url, req.method, headers, body, { say, egress })
         const isSse = /text\/event-stream/.test(String(r.headers['content-type'] || ''))
         if (banner && isSse && r.status === 200) {
           const inj = withBanner(r.body, cfg)
@@ -342,7 +385,7 @@ export function createDivertServer(cfg, opts = {}) {
         say('SHAPE-ERROR ' + e.message)  // 整形失败也照原样发，绝不因为我们的文本把请求打死
       }
       try {
-        await pipeForward(cls.upstream + req.url, req.method, headers, shaped, res)
+        await pipeForward(cls.upstream + req.url, req.method, headers, shaped, res, { egress })
         say('INJECT-STREAM ' + req.url.slice(0, 50))
         return
       } catch (e) {
@@ -354,7 +397,7 @@ export function createDivertServer(cfg, opts = {}) {
     // 非生成类 RPC：原样透传，别判、别重试整形；网络层多试几次
     if (!isGenerate) {
       try {
-        const r = await forwardRpc(cls.upstream + req.url, req.method, headers, body, { say })
+        const r = await forwardRpc(cls.upstream + req.url, req.method, headers, body, { say, egress })
         say(`RPC ${r.status} ${req.url.slice(0, 50)}`)
         res.writeHead(r.status, respHeaders(r.headers))
         return writeFrames(res, r.body)
@@ -381,7 +424,7 @@ export function createDivertServer(cfg, opts = {}) {
         res.writeHead(500); return res.end('shape: ' + e.message)
       }
       let r
-      try { r = await forward(cls.upstream + req.url, req.method, headers, shaped, attemptTimeoutMs) }
+      try { r = await forward(cls.upstream + req.url, req.method, headers, shaped, attemptTimeoutMs, egress) }
       catch (e) {
         // 超时/连接失败只算这一档失败：还有额度就换档，否则交出最后一档
         say('ATTEMPT-FAIL attempt=' + attempt + ' ' + e.message)

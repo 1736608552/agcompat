@@ -37,7 +37,14 @@ export async function run(cfg, { flags, opts, rest }) {
 
   if (sub === 'start') {
     const port = Number(opts.port || cfg.divert.port)
-    if (listening(port).listening) { log.warn('端口已被占用 ' + port); return EXIT.SKIP }
+    if (listening(port).listening) {
+      // 已经在跑（多半是开机自启拉起来的）：这是正常态，不是错误。
+      // 过去这里 warn+SKIP，用户双击「修正代理」就看到"端口已被占用"，误以为坏了。
+      const http = await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`)
+      if (http.ok) { log.ok('divert 已在运行 :' + port + '（无需重复启动）'); return EXIT.OK }
+      log.warn('端口 ' + port + ' 被占用，但不是我们的代理（探活失败）')
+      return EXIT.SKIP
+    }
     const args = [join(ROOT, 'bin', 'agarmor.mjs'), 'divert', 'run', '--port=' + port]
     if (opts.mode) args.push('--mode=' + opts.mode)
     const child = spawn(process.execPath, args, { detached: true, stdio: 'ignore', cwd: ROOT })
