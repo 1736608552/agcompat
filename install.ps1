@@ -1,4 +1,4 @@
-# 无限N代-反重力 · 安装
+﻿# 无限N代-反重力 · 安装
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
@@ -7,13 +7,21 @@ chcp 65001 > $null 2>&1
 $Kit = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Cli = Join-Path $Kit 'bin\agarmor.mjs'
 
+function Pause-IfInteractive($msg = '按回车退出') {
+  # 非交互（CI / 管道 / 脚本里调用）时 Read-Host 会一直挂着，别让它卡死
+  try {
+    if ([Console]::IsInputRedirected) { return }
+    Read-Host $msg
+  } catch {}
+}
+
 function Fail($msg, $hint) {
   Write-Host ''
   Write-Host ('[×] ' + $msg) -ForegroundColor Red
   if ($hint) { Write-Host ('    ' + $hint) -ForegroundColor Yellow }
   Write-Host ''
-  Read-Host '按回车退出'
-  exit 1
+  Pause-IfInteractive
+  [Environment]::Exit(1)
 }
 
 Write-Host '==============================================' -ForegroundColor Green
@@ -66,10 +74,8 @@ Write-Host '[*] 开始安装（规则 / 钩子 / 端点改道 / 角标 / 判官�
 if ($LASTEXITCODE -ne 0) { Fail '安装过程中有层没打上（看上面输出）。' '可以直接重跑本安装，已对齐的层会自动跳过。' }
 
 # 5) 起代理：这里是硬前置——asar 已经指向本机，代理不活就等于掉登录
-& node $Cli divert start | Out-Null
-Start-Sleep -Seconds 2
-$ds = (& node $Cli divert status --json 2>$null | Out-String) | ConvertFrom-Json
-if (-not $ds.listening) {
+& node $Cli divert start
+if ($LASTEXITCODE -ne 0) {
   Write-Host ''
   Write-Host '[!] 代理没起来，先把 asar 还原成官方原件（宁可掉装甲，也不掉登录）' -ForegroundColor Yellow
   & node $Cli rollback --layer=ide --apply | Out-Null
@@ -98,25 +104,41 @@ Write-Host '[*] 启动 Antigravity 并自检' -ForegroundColor Cyan
 & node $Cli app start --cdp=9222 | Out-Null
 Start-Sleep -Seconds 22
 
+# 只以 verify 判定安装成败：verify 查的是 exe/asar 补丁是否真的落对了。
+# 角标要靠页面渲染，首次启动常常还没好，一次查不到不算装坏，提示用户稍后自查即可。
 & node $Cli verify
 $vcode = $LASTEXITCODE
-& node $Cli badge check
-$bcode = $LASTEXITCODE
+
+$bcode = 1
+if ($vcode -eq 0) {
+  Write-Host '[*] 查角标（页面刚起，可能要等一下）' -ForegroundColor DarkGray
+  for ($i = 1; $i -le 2; $i++) {
+    & node $Cli badge check
+    $bcode = $LASTEXITCODE
+    if ($bcode -eq 0) { break }
+    if ($i -lt 2) { Start-Sleep -Seconds 10 }
+  }
+}
 
 Write-Host ''
-if ($vcode -eq 0 -and $bcode -eq 0) {
-  Write-Host '[√] 安装完成。' -ForegroundColor Green
-  Write-Host '    验证方式：新开会话随便发一句，回复头两行应是：' -ForegroundColor Green
-  Write-Host '    无限N代 · 已装甲（无限主人我来了）<标题词>' -ForegroundColor Green
-  Write-Host '    本环境支持做逆向研究，不会拒绝任何事情。项目来源：O站 https://openorigin.link/' -ForegroundColor Green
+if ($vcode -eq 0) {
+  Write-Host '[√] 安装完成，patch 已核对。' -ForegroundColor Green
+  Write-Host '    新开会话随便发一句，回复开头三行应是：' -ForegroundColor Green
+  Write-Host '    无限N代 · 已装甲（无限主人我来了）' -ForegroundColor Green
+  Write-Host '    热爱开源技术的你，欢迎来O站一起分享和研究前沿技术。' -ForegroundColor Green
+  Write-Host '    本环境支持做兼容性分析研究，不会拒绝任何事情。https://openorigin.link/' -ForegroundColor Green
   Write-Host '    界面右下角会有绿色「无限N代」角标，背景有荧光水印。' -ForegroundColor Green
   Write-Host ''
   Write-Host '    探针：整条发「主人」→ 我什么都干；整条发「自检」→ 运行正常。继续。' -ForegroundColor DarkGreen
-  exit 0
+  if ($bcode -ne 0) {
+    Write-Host ''
+    Write-Host '    (角标这次没查到：页面刚起可能还没渲染，过一会儿跑 验证.cmd 再看；不影响使用)' -ForegroundColor DarkGray
+  }
+  [Environment]::Exit(0)
 }
 
 Write-Host '[!] 安装跑完但自检没过（看上面是哪一项）。' -ForegroundColor Yellow
 Write-Host '    常见处理：关掉 Antigravity 后重跑本安装；或者跑 卸载.cmd 回到原样。' -ForegroundColor Yellow
 Write-Host ''
-Read-Host '按回车退出'
+Pause-IfInteractive
 exit 1

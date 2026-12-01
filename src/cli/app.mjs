@@ -52,7 +52,14 @@ export async function run(cfg, { flags, opts, rest }) {
     return EXIT.OK
   }
   if (sub === 'start' || sub === 'restart') {
-    if (sub === 'restart' && isRunning()) { killApp(); await new Promise((r) => setTimeout(r, 2500)) }
+    // 要 CDP 而应用已经在跑：单实例下再 start 只是激活旧窗口，端口不会开，
+    // 所以必须先杀掉重来（否则 badge check / e2e 全部拿不到 CDP）。
+    const wantsCdp = Boolean(opts.cdp)
+    const cdpAlive = wantsCdp && Boolean(listening(Number(opts.cdp)).listening)
+    if (isRunning() && (sub === 'restart' || (wantsCdp && !cdpAlive))) {
+      killApp()
+      await new Promise((r) => setTimeout(r, 2500))
+    }
 
     // 开局先过一致性闸门：宁可退回未装甲，也不要让应用起在一个连不上账号的状态里
     const g = await ensureDivertAlive(cfg)

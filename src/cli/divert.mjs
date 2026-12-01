@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { EXIT } from '../util/args.mjs'
@@ -38,12 +38,33 @@ export async function run(cfg, { flags, opts, rest }) {
   if (sub === 'start') {
     const port = Number(opts.port || cfg.divert.port)
     if (listening(port).listening) {
-      // 已经在跑（多半是开机自启拉起来的）：这是正常态，不是错误。
-      // 过去这里 warn+SKIP，用户双击「修正代理」就看到"端口已被占用"，误以为坏了。
+      // 已经在跑：但可能是**别的目录**装的那一份（临时解压目录被删掉后就废了），
+      // 所以不能只看端口有没有人听，要看是不是本目录起的。
       const http = await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`)
-      if (http.ok) { log.ok('divert 已在运行 :' + port + '（无需重复启动）'); return EXIT.OK }
-      log.warn('端口 ' + port + ' 被占用，但不是我们的代理（探活失败）')
-      return EXIT.SKIP
+      const pid = readPid(cfg)
+      const owner = (() => {
+       try { return execFileSync('wmic', ['process', 'where', 'ProcessId=' + pid, 'get', 'CommandLine', '/value'], { encoding: 'utf8', windowsHide: true }) } catch { return '' }
+      })()
+      const mine = pid && alive(pid) && owner.includes(ROOT)
+      if (http.ok && mine) { log.ok('divert 已在运行 :' + port + '（无需重复启动）'); return EXIT.OK }
+      if (http.ok && !mine) {
+        log.warn('端口 ' + port + ' 上是另一份副本起的代理（多半是旧解压目录）→ 换成本目录的')
+        // pidfile 是各目录自己的，装不下别人的 pid，只能按端口找占用者
+        try {
+          const out = execFileSync('netstat', ['-ano'], { encoding: 'utf8', windowsHide: true })
+          for (const line of out.split('\n')) {
+            if (!line.includes(':' + port) || !/LISTENING/i.test(line)) continue
+            const p = Number(line.trim().split(/\s+/).pop())
+            if (p && p !== pid) { try { process.kill(p) } catch {} }
+          }
+        } catch {}
+        await stopDivert(cfg)
+        await new Promise((r) => setTimeout(r, 900))
+      }
+      if (!http.ok) {
+        log.warn('端口 ' + port + ' 被占用，但不是我们的代理（探活失败）')
+        return EXIT.SKIP
+      }
     }
     const args = [join(ROOT, 'bin', 'agarmor.mjs'), 'divert', 'run', '--port=' + port]
     if (opts.mode) args.push('--mode=' + opts.mode)

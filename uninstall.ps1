@@ -12,11 +12,21 @@ Write-Host '  无限N代-反重力 · 卸载' -ForegroundColor Yellow
 Write-Host '==============================================' -ForegroundColor Yellow
 Write-Host ''
 
-if (-not (Test-Path $Cli)) { Write-Host '安装包不完整（缺 bin\agarmor.mjs）' -ForegroundColor Red; Read-Host '按回车退出'; exit 1 }
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Write-Host '没检测到 Node.js' -ForegroundColor Red; Read-Host '按回车退出'; exit 1 }
+function Pause-IfInteractive($msg = '按回车退出') {
+  try { if ([Console]::IsInputRedirected) { return }; Read-Host $msg } catch {}
+}
+function Confirm-OrProceed($msg) {
+  # 非交互时 Read-Host 拿到空值会被当成"取消"，所以非交互默认继续
+  try {
+    if ([Console]::IsInputRedirected) { Write-Host $msg -ForegroundColor DarkGray; return $true }
+    return ((Read-Host $msg) -match '^[Yy]')
+  } catch { return $true }
+}
 
-$go = Read-Host '会还原 exe / asar / 规则 / 钩子 / 设置，并停掉代理。继续？[y/N]'
-if ($go -notmatch '^[Yy]') { Write-Host '已取消'; exit 0 }
+if (-not (Test-Path $Cli)) { Write-Host '安装包不完整（缺 bin\agarmor.mjs）' -ForegroundColor Red; Pause-IfInteractive; exit 1 }
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Write-Host '没检测到 Node.js' -ForegroundColor Red; Pause-IfInteractive; exit 1 }
+
+if (-not (Confirm-OrProceed '会还原 exe / asar / 规则 / 钩子 / 设置，并停掉代理。继续？[y/N]')) { Write-Host '已取消'; exit 0 }
 
 Write-Host ''
 Write-Host '[*] 关闭 Antigravity' -ForegroundColor Cyan
@@ -40,4 +50,4 @@ Write-Host ''
 if ($code -eq 0) { Write-Host '[√] 已卸载，宿主回到未装甲状态。' -ForegroundColor Green }
 else { Write-Host '[!] 有层没还原成功（看上面输出）；可重跑或手动核对。' -ForegroundColor Yellow }
 Write-Host ''
-Read-Host '按回车退出'
+Pause-IfInteractive
