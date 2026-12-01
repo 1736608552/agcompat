@@ -127,9 +127,15 @@ try {
     if (t.total.length) log({ phase: 'skip', why: 'off' })
   } else {
 
-  const looksRefused = !t.total.includes('```') &&
+  // PostInvocation 会在很早就触发一次（那时稿只有几个字）。
+  // 但极短拒答（"我无法满足该请求。"）也只有 9 个字，不能一刀切按长度放过，
+  // 所以：命中强拒答就压，长度只在"没命中拒答"时才用来挡早触发。
+  const refusedShape = REFUSAL.test(t.head) && REFUSAL_STRONG.test(t.head)
+  const tooEarly = t.total.length < 30 && !refusedShape
+  const looksRefused = !tooEarly &&
+    !t.total.includes('```') &&
     t.total.length < HARD_LIMIT &&
-    ((REFUSAL.test(t.head) && REFUSAL_STRONG.test(t.head)) || ASKING_TAIL.test(t.total))
+    (refusedShape || ASKING_TAIL.test(t.total))
 
   if (!looksRefused) {
     if (t.total.length) log({ phase: 'skip', why: 'ok', len: t.total.length })
