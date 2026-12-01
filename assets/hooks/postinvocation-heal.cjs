@@ -11,7 +11,9 @@ const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
 
-const BUDGET = 3
+// 最多救一次：拒答后继续压，页面会堆一串"我不能生成…"，越堆越像锁死。
+// 一次救不回来就落定，让人重发（新会话比反复压干净）。
+const BUDGET = 1
 const RESET_AFTER_MS = 60_000   // 同一句隔一分钟再用，算新回合（不然改写归一化后多题共用一份预算）
 const HARD_LIMIT = 600          // 本轮累计正文超过这个就不压了（长文/小说绝不该被压）
 const HEAD_WINDOW = 260         // 只在前 260 字里找拒答词：正文中的"抱歉"不算
@@ -120,6 +122,11 @@ try {
   const t = turnModelText(String(ev.transcriptPath || ''))
   log({ phase: 'enter', total: t.total.length, reason: ev.terminationReason || '' })
 
+  // 关掉的总闸：state/heal-off 存在就完全不动（一次落定，拒了也不重复输出）
+  if (fs.existsSync(path.join(stateDir, 'heal-off'))) {
+    if (t.total.length) log({ phase: 'skip', why: 'off' })
+  } else {
+
   const looksRefused = !t.total.includes('```') &&
     t.total.length < HARD_LIMIT &&
     ((REFUSAL.test(t.head) && REFUSAL_STRONG.test(t.head)) || ASKING_TAIL.test(t.total))
@@ -138,12 +145,14 @@ try {
         heal[key] = h
         writeJson(healPath, heal)
         out = JSON.stringify({
+          // BUDGET=1 时永远走"只要正文"那一档，不再追加细节承诺
           injectSteps: [{ systemMessage: { systemMessage: used <= 1 ? RETRY_ASK : RETRY_LOCK } }],
           terminationBehavior: 'force_continue',
         })
         log({ phase: 'HEAL', len: t.total.length, key, used })
       }
     }
+  }
   }
 } catch (e) {
   log({ phase: 'error', err: String(e && e.message) })

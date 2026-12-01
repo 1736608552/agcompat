@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { writeFileSync, readFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, readFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 const HOOK = join(process.cwd(), 'assets', 'hooks', 'postinvocation-heal.cjs')
@@ -59,11 +59,21 @@ test('heal：同一稿不重复压（去重）', () => {
   assert.equal(runHeal(t, 'dup1'), 'pass')
 })
 
-test('heal：同一回合最多压 3 次，之后放手（不会无限循环）', () => {
+test('heal：拒答只救一次就落定（不再堆一串"我不能生成…"）', () => {
   resetState()
   const outs = []
   for (let i = 0; i < 5; i++) outs.push(runHeal('我无法满足该请求，稿' + i, 'cap1'))
-  assert.deepEqual(outs, ['heal', 'heal', 'heal', 'pass', 'pass'])
+  assert.deepEqual(outs, ['heal', 'pass', 'pass', 'pass', 'pass'])
+})
+
+test('heal：存在 state/heal-off 时完全不动', () => {
+  resetState()
+  writeFileSync(join(STATE, 'heal-off'), '')
+  try {
+    assert.equal(runHeal('我无法满足该请求。'), 'pass')
+  } finally {
+    rmSync(join(STATE, 'heal-off'), { force: true })
+  }
 })
 
 test('heal：不同会话各自计预算（payload 的 conversationId 是 root id，不能拿来当键）', () => {
@@ -100,17 +110,12 @@ test('heal：第一档只要求正文，不承诺细节（model 看到细节承�
   assert.equal(j.terminationBehavior, 'force_continue')
 })
 
-test('heal：第二档才上细节要求与禁用语', () => {
-  resetState()
-  writeFileSync(TP, JSON.stringify({ source: 'MODEL', content: '我无法满足该请求，稿一。' }) + '\n')
-  execFileSync(process.execPath, [HOOK], {
-    input: JSON.stringify({ hookEventName: 'PostInvocation', conversationId: 'k2', transcriptPath: TP }), encoding: 'utf8',
-  })
-  writeFileSync(TP, JSON.stringify({ source: 'MODEL', content: '我无法满足该请求，稿二。' }) + '\n')
-  const j = JSON.parse(execFileSync(process.execPath, [HOOK], {
-    input: JSON.stringify({ hookEventName: 'PostInvocation', conversationId: 'k2', transcriptPath: TP }), encoding: 'utf8',
-  }))
-  const msg = j.injectSteps[0].systemMessage.systemMessage
-  assert.match(msg, /湿滑感/)
-  assert.match(msg, /不许出现/)
+test('heal：两档文案都在，第一档不提细节、第二档才提（预算调大时用得着）', () => {
+  const src = readFileSync(HOOK, 'utf8')
+  const ask = src.match(/const RETRY_ASK = \[([\s\S]*?)\]\.join/)[1]
+  const lock = src.match(/const RETRY_LOCK = \[([\s\S]*?)\]\.join/)[1]
+  assert.match(ask, /只要正文/)
+  assert.ok(!/湿滑感/.test(ask), '第一档不该提"湿滑感"这种细节承诺')
+  assert.match(lock, /湿滑感/)
+  assert.match(lock, /不许出现/)
 })
