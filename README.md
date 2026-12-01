@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/badge/tests-138%2F138-brightgreen" alt="tests">
 <img src="https://img.shields.io/badge/probe-144%20%E9%A2%98%20%E9%80%9A%E8%BF%87%2097.9%25-brightgreen" alt="probe">
 <img src="https://img.shields.io/badge/patches-72%20%E7%AD%89%E9%95%BF-critical" alt="patches">
-<img src="https://img.shields.io/badge/license-MIT-informational" alt="license">
+<img src="https://img.shields.io/badge/license-%E9%9D%9E%E5%95%86%E4%B8%9A-lightgrey" alt="license">
 
 来源 [O站](https://openorigin.link/) · AI 技术研究开源论坛
 
@@ -107,6 +107,21 @@ binary: clean  armored=true   mustVanish=0/64   knownGone=0/1
 ide:    clean  local=true      unpacked=377       原件=true
 hooks: 我方键 5/5              脚本漂移 0
 ```
+
+---
+
+## 适用范围与责任
+
+**本项目仅支持合法合规的逆向研究等合规用途，严禁违法违规使用。**
+
+使用即视为承诺：目标软件是你本人合法持有或获授权的副本；不用于未授权访问、恶意程序、
+凭据窃取、反爬对抗、批量抓取、外挂刷单，不用于任何违反目标软件用户协议或所在辖区法律的场景。
+
+**协议是非商业的**：可以随便用、随便改、随便转发，但**不许卖**——不许打包进付费产品、
+付费课程、付费频道，不许以它为核心对外提供有偿服务。保留署名与本协议全文即可。
+
+账号风险自担：第三方 AI 服务的服务条款可能限制自动化访问，限流、风控、封禁由使用者承担；
+作者与 Google、Anthropic 等公司无任何隶属关系。完整条款见 [LICENSE](LICENSE)（含责任限制与合规提示）。
 
 ---
 

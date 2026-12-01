@@ -18,5 +18,5 @@
     "build:profile": "node scripts/build-profile.mjs",
     "test": "node --test --test-concurrency=1 --test-force-exit \"tests/*.test.mjs\""
   },
-  "license": "MIT"
+  "license": "SEE LICENSE IN LICENSE"
 }
