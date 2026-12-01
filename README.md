@@ -96,7 +96,7 @@ node bin/agarmor.mjs verify
 
 ## 文档
 
-- [架构](docs/01-架构.md) · [用法](docs/02-用法.md) · [帧与话术](docs/03-帧与话术.md) · [排障](docs/04-排障.md) · [边界](docs/05-边界.md)
+- [架构](docs/01-架构.md) · [用法](docs/02-用法.md) · [帧与话术](docs/03-帧与话术.md) · [排障](docs/04-排障.md)
 
 ## 测试
 
@@ -104,11 +104,6 @@ node bin/agarmor.mjs verify
 node --test --test-force-exit "tests/*.test.mjs"   # 138 条，零依赖
 node bin/agarmor.mjs selftest                      # 打包 / 钩子 / 状态机自检
 ```
-
-## 边界
-
-服务端请求级过滤拆不掉，`blocked by Gemini's filters` 仍会出现；二进制层每次升级都要重锚，形状变了只报 `blocked`。
-完整清单见 [docs/05-边界.md](docs/05-边界.md)。
 
 MIT。
 
