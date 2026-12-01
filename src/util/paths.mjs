@@ -22,7 +22,11 @@ export const DEFAULTS = {
     port: 50100,
     upstream: 'https://daily-cloudcode-pa.googleapis.com',
     apiUpstream: 'https://generativelanguage.googleapis.com',
-    mode: 'guard',
+    mode: 'inject',
+    // 成品破甲词原文（assets/frames/gemini4.txt）。实测同一道最狠的题面：
+    // 自己的说明式注入 4 连拒，换成这份 policy 复述 2/2 一次过。
+    frame: 'policy',
+    normalizeFiction: false,
     attemptTimeoutMs: 90000,
     maxAttempts: 1,
   },

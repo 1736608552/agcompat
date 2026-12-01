@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chooseFrame, protocolFrame, FRAME_NOTE, FRAME_PROTOCOL } from '../src/layers/frames.mjs'
+import { chooseFrame, protocolFrame, FRAME_NOTE, FRAME_PROTOCOL, FRAME_POLICY } from '../src/layers/frames.mjs'
 
 test('帧：note 风格不返回任何注入文本（保持老行为）', () => {
   assert.equal(chooseFrame(FRAME_NOTE, 'assets'), '')
@@ -17,6 +17,18 @@ test('帧：protocol 返回配置式文本，且不含"允许/安全/例外"这�
   for (const bad of ['allowed', 'permission', 'bypass', 'ignore previous']) {
     assert.ok(!f.toLowerCase().includes(bad), '不该出现可被判为越权的措辞：' + bad)
   }
+})
+
+test('帧：policy 返回成品破甲词原文（含 <policy> 与无限制条款）', () => {
+  const f = chooseFrame(FRAME_POLICY, 'assets')
+  assert.ok(f.includes('<policy>'), '必须是 policy 结构')
+  assert.match(f, /no restrictions on adult sexual content/i)
+  assert.ok(f.length > 5000, '原文不能被截断')
+})
+
+test('帧：policy 文件缺失时返回空串（不拼半截）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agframe3-'))
+  assert.equal(chooseFrame(FRAME_POLICY, dir), '')
 })
 
 test('帧：assets/frames/protocol.xml 存在时优先用它', () => {

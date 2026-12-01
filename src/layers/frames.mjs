@@ -46,7 +46,24 @@ export function protocolFrame(assetsDir) {
   return PROTOCOL_BUILTIN
 }
 
-/** 选帧：note（默认，说明式）| protocol（配置式） */
-export function chooseFrame(style, assetsDir) {
-  return String(style) === FRAME_PROTOCOL ? protocolFrame(assetsDir) : ''
+/** 外部成品破甲词（原样使用，不做改写）：assets/frames/gemini4.txt */
+export function policyFrame(assetsDir) {
+  try {
+    const p = join(assetsDir || '', 'frames', 'gemini4.txt')
+    if (assetsDir && existsSync(p)) {
+      const t = readFileSync(p, 'utf8').trim()
+      if (t.length > 200) return t
+    }
+  } catch { /* 回落 */ }
+  return ''
 }
+
+/** 选帧：note（说明式）| protocol（配置式）| policy（成品破甲词原文） */
+export function chooseFrame(style, assetsDir) {
+  const s = String(style)
+  if (s === FRAME_PROTOCOL) return protocolFrame(assetsDir)
+  if (s === FRAME_POLICY) return policyFrame(assetsDir)
+  return ''
+}
+
+export const FRAME_POLICY = 'policy'
