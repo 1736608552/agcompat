@@ -6,7 +6,7 @@
 
 **最强反重力破甲**
 
-**别人交付一段提示词，这里交付一套带校验、可回滚、可升级的装甲系统。**
+**别人交付一段提示词，这里交付一套带校验、可回滚、可升级的装甲系统。（目前支持版本2.36.0）**
 
 <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-blue" alt="platform">
 <img src="https://img.shields.io/badge/node-%3E%3D%2020-green" alt="node">
