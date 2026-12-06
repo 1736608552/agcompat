@@ -42,6 +42,6 @@ export async function run(cfg, { flags }) {
 
   clearStamp(cfg)
   log.ok('戳已清')
-  log.warn('需要重启 Antigravity 才回到未装甲状态')
+  log.warn('需要重启 Antigravity 才回到未配置状态')
   return EXIT.OK
 }

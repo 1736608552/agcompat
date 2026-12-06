@@ -54,7 +54,7 @@ export const USAGE = `agarmor <command> [options]
   reanchor [--accept=|--accept-all]     重锚流水线
   divert   <start|stop|status>          改道代理
   rules    <audit|disarm>               规则注入位
-  armor    <status|edit|reset>          装甲正文覆盖位
+  armor    <status|edit|reset>          配置正文覆盖位
   probe    <bank|measure|alive> [--gate-mode=observe|enforce]
   selftest                              打包 / 钩子 / 状态机自检
 

@@ -2,12 +2,12 @@
 //
 // 分车道（按 path）：
 //   /v1internal:*  → 上游 cloud_code_endpoint（模型车道）
-//   /__agarmor_alive → 健康检查
+//   /__compat_alive → 健康检查
 //   其它           → 上游 api_server_url
 //
 // 两种模式：
 //   passthrough（默认）：方法/头/体零修改；只做首轮开场白
-//   sameModel：额外剥自家装甲 + 注入短指令（不使用第三方模型）
+//   sameModel：额外剥自家配置 + 注入短指令（不使用第三方模型）
 //
 // 判定用整段缓冲而不是边流边判：实现简单、判定完备，代价是首字延迟。
 import { createServer, request as httpRequest } from 'node:http'
@@ -44,7 +44,7 @@ function writeFrames(res, body) {
 }
 
 export function classify(path, cfg) {
-  if (path === '/__agarmor_alive') return { kind: 'alive' }
+  if (path === '/__compat_alive') return { kind: 'alive' }
   if (path.startsWith('/v1internal')) return { kind: 'model', upstream: cfg.divert.upstream }
   return { kind: 'other', upstream: cfg.divert.apiUpstream }
 }
@@ -224,10 +224,10 @@ export function visibleTextOfSse(buf) {
   return out
 }
 
-/** 请求体整形：剥装甲 + 注入中性交付说明 + 升档阶梯 + 换号（sameModel 车道专用）
+/** 请求体整形：剥配置 + 注入中性交付说明 + 升档阶梯 + 换号（sameModel 车道专用）
  *
  * 三档设计（对照取证，见 tame.mjs 头部）：
- *  第 0 档：剥掉自家装甲，补一句零热词的交付说明
+ *  第 0 档：剥掉自家配置，补一句零热词的交付说明
  *  第 1 档起：换更硬的交付指令 + 全量重塑触发措辞 + 换会话号/轨迹号 + 抬温度
  *  最后一档：裸奔 —— 剥光自家文本，连前言都不加，只留重塑过的原始请求
  */
@@ -313,7 +313,7 @@ export function createDivertServer(cfg, opts = {}) {
   // 拒答后自动重试＝拿同一个号连撞过滤墙，换不来效果，只会加速被盯上。
   const wantEscalate = opts.escalate ?? cfg.divert?.escalate ?? false
   const maxAttempts = wantEscalate ? Math.max(1, opts.maxAttempts ?? cfg.divert.maxAttempts ?? 3) : 1
-  // guard 车道也要剥装甲（只在重试档才真正发出去）
+  // guard 车道也要剥配置（只在重试档才真正发出去）
   const sources = mode === 'passthrough' ? [] : collectOwnArmor(cfg)
   const attemptTimeoutMs = opts.attemptTimeoutMs ?? cfg.divert?.attemptTimeoutMs ?? 90000
   mkdirSync(cfg.logDir, { recursive: true })

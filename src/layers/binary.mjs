@@ -22,7 +22,7 @@ export function status(cfg, profile) {
   if (g.shape === 'foreign') notes.push('need-reanchor')
   if (g.shape === 'foreign-armor') notes.push('foreign-armor')
   if (g.shape === 'armored-residual' && !v.clean) notes.push('residual:' + g.pending)
-  // 未装甲也是待办：verify 的 reasons 就是缺口（marker 缺失 / 锚点仍在）
+  // 未配置也是待办：verify 的 reasons 就是缺口（marker 缺失 / 锚点仍在）
   if (!v.clean && !['foreign', 'foreign-armor'].includes(g.shape)) notes.push(...v.reasons.slice(0, 3))
   return { layer: 'binary', pending: notes.length, notes, shape: g.shape, covered: g.pending, total: g.total }
 }
@@ -58,13 +58,13 @@ export function install(cfg, { apply = false, profile, force = false } = {}) {
   let g = shapeGate(cfg, profile, buf)
 
   if (g.shape === 'foreign' && !force) { log.error('binary: 形状 foreign，先 reanchor'); return { changed: false, reason: 'need-reanchor' } }
-  if (g.shape === 'foreign-armor' && !force) { log.error('binary: 检测到外来装甲，需要 --force-foreign'); return { changed: false, reason: 'foreign-armor' } }
+  if (g.shape === 'foreign-armor' && !force) { log.error('binary: 检测到外来配置，需要 --force-foreign'); return { changed: false, reason: 'foreign-armor' } }
   if (g.shape === 'armored' && verifyBinary(cfg, profile).clean) { log.info('binary: already armored & clean (noop)'); return { changed: false } }
 
   // 半打状态：先还原原件再重打（否则二次填充空格）
   let origKey = originalKeyFor(cfg, cfg.binaryPath)
   if (g.armored && !verifyBinary(cfg, profile).clean) {
-    log.warn('binary: 已装甲但有残留，先还原原件再重打')
+    log.warn('binary: 已配置但有残留，先还原原件再重打')
     const orig = origKey ? getOriginal(cfg, origKey) : null
     if (!orig) { log.error('binary: 找不到原件，先 rollback --layer=binary'); return { changed: false, reason: 'no-original' } }
     if (apply) { atomicWrite(cfg.binaryPath, orig.buf); buf = orig.buf; g = shapeGate(cfg, profile, buf) }
@@ -108,7 +108,7 @@ export function install(cfg, { apply = false, profile, force = false } = {}) {
   const outside = changesWithin(d, plan.edits)
   if (outside.length) { log.warn('binary: 改了计划外区间 ' + outside.length + ' 处') }
 
-  // 原件：未装甲时先存（内容寻址）；已装甲则保持原原件
+  // 原件：未配置时先存（内容寻址）；已配置则保持原原件
   if (!g.armored) {
     refreshStaleOriginal(cfg, cfg.binaryPath, marker)
     origKey = saveOriginal(cfg, cfg.binaryPath, buf, { why: 'pre-binary' }).key

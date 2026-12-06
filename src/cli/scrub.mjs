@@ -1,4 +1,4 @@
-// scrub：清外来装甲残留（历史规则块 / 冲突插件目录 / 僵尸插件项），并接管全局规则位
+// scrub：清外来配置残留（历史规则块 / 冲突插件目录 / 僵尸插件项），并接管全局规则位
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 import { scan, install, takeoverGeminiMd } from '../layers/scrub.mjs'

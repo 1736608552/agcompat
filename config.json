@@ -12,7 +12,7 @@
     "normalizeFiction": false
   },
   "badge": {
-    "enabled": true
+    "enabled": false
   },
   "banner": {
     "enabled": false

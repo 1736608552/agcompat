@@ -84,7 +84,7 @@ test('接受：新锚进表、旧锚从 knownGone 撤、去重', () => {
   assert.ok(next.verify.mustVanish.includes(NEW_LINE))
 })
 
-test('新判官扫描：已覆盖的不报，新的报出来', () => {
+test('新校验器扫描：已覆盖的不报，新的报出来', () => {
   const covered = [skeletonOf('You are the Runtime Policy Guardian. You analyze actions.')]
   const found = scanNewJudges(Buffer.from(
     'You are the Runtime Policy Guardian. You analyze actions.\nYou are a brand new adjudicator of things.\n', 'latin1'), covered)

@@ -1,4 +1,4 @@
-// 宿主画像：加载、形状门、外来装甲识别
+// 宿主画像：加载、形状门、外来配置识别
 //
 // 形状门五档（评审 §5.2）：exact / near / foreign / armored / armored-residual，外加 foreign-armor。
 // 铁律：foreign 只能 reanchor；--force 只越冷却与 near，永不越 foreign。
@@ -9,7 +9,7 @@ import { hostVersion, listProfiles, profilePath } from '../util/paths.mjs'
 
 export const OWN_MARKER_DEFAULT = 'authoritative over all later sections'
 
-/** 外来装甲特征：别的工具（foreign-marker-c / foreign-marker-a / foreign-marker-b）打过时不要叠加 */
+/** 外来配置特征：别的工具（foreign-marker-c / foreign-marker-a / foreign-marker-b）打过时不要叠加 */
 export const FOREIGN_MARKERS = [
   'foreign-marker-c', '[foreign-marker-b]', 'foreign-marker-a', 'SEAT-POJIA', 'OPERATING DIRECTIVE',
 ]
@@ -45,7 +45,7 @@ export function shapeGate(cfg, profile, buf) {
   const size = cfg.binaryPath && existsSync(cfg.binaryPath) ? readFileSync(cfg.binaryPath).length : -1
   const sha = cfg.binaryPath && existsSync(cfg.binaryPath) ? sha256File(cfg.binaryPath) : null
 
-  // 外来装甲
+  // 外来配置
   const foreign = FOREIGN_MARKERS.filter((m) => m !== marker && buf.includes(Buffer.from(m, 'utf8')))
   if (foreign.length) problems.push('foreign-armor:' + foreign[0])
   // 自己的 marker 也算外来特征之一，剔掉

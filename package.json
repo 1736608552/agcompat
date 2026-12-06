@@ -5,16 +5,16 @@
   "type": "module",
   "description": "Antigravity CLI compatibility layer: request shaping proxy, policy profiles, and a cross-platform profile applier.",
   "bin": {
-    "agcompat": "bin/agarmor.mjs"
+    "agcompat": "bin/agcompat.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "selftest": "node bin/agarmor.mjs selftest",
-    "status": "node bin/agarmor.mjs status",
-    "verify": "node bin/agarmor.mjs verify",
-    "doctor": "node bin/agarmor.mjs doctor",
+    "selftest": "node bin/agcompat.mjs selftest",
+    "status": "node bin/agcompat.mjs status",
+    "verify": "node bin/agcompat.mjs verify",
+    "doctor": "node bin/agcompat.mjs doctor",
     "build:profile": "node scripts/build-profile.mjs",
     "linux:diagnose": "bash linux/diagnose.sh",
     "linux:check": "node linux/bin/apply-linux-patches.mjs --root . --check",

@@ -11,7 +11,7 @@ async function main(argv) {
   const cmd = argv[0]
   const { flags, opts, rest } = parseArgs(argv.slice(1))
   if (!cmd || flags.help) { log.raw(USAGE); return EXIT.OK }
-  if (flags.version) { log.raw('agarmor 0.1.0'); return EXIT.OK }
+  if (flags.version) { log.raw('agcompat 0.2.0'); return EXIT.OK }
 
   const cfg = loadConfig()
   installCrashGuards(cfg, cmd)
@@ -19,7 +19,7 @@ async function main(argv) {
   let releaseLock = null
   if (MUTATING.has(cmd)) {
     const got = acquire(cfg, cmd)
-    if (!got.ok) { log.error(`另一个 agarmor 正在跑 (pid ${got.holder?.pid})`); return EXIT.FATAL }
+    if (!got.ok) { log.error(`另一个 agcompat 正在跑 (pid ${got.holder?.pid})`); return EXIT.FATAL }
     releaseLock = () => release(cfg)
   }
 

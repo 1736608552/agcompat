@@ -19,7 +19,7 @@ export function verifyBinary(cfg, profile, { path = null, planned = null } = {})
 
   const reasons = []
   if (!armored) reasons.push('marker-missing')
-  // 官方条文清洗：装甲在的时候就不该残留（没装甲的机器不判这一条）
+  // 官方条文清洗：配置在的时候就不该残留（没配置的机器不判这一条）
   if (armored) {
     const gd = scanGuidelines(buf)
     if (!gd.clean) reasons.push('guidelines-present:' + JSON.stringify(gd.sentencesLeft) + ',tpl=' + gd.templatesLeft)

@@ -79,7 +79,7 @@ export function run(cfg, { flags }) {
     }
   }
 
-  // 清场：外来装甲残留（历史规则块 / 冲突插件目录 / 僵尸插件项）
+  // 清场：外来配置残留（历史规则块 / 冲突插件目录 / 僵尸插件项）
   {
     const st = scrub.scan(cfg)
     rows.push({ layer: 'scrub', state: st.pending ? 'pending:' + st.pending : 'aligned' })

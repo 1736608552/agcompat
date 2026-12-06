@@ -7,7 +7,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=__ENGINE__
-ExecStart=/usr/bin/env node __ENGINE__/bin/agarmor.mjs divert run --port=__PORT__
+ExecStart=/usr/bin/env node __ENGINE__/bin/agcompat.mjs divert run --port=__PORT__
 Restart=always
 RestartSec=3
 # 代理只服务本机 CLI，不对外

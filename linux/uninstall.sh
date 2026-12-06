@@ -26,7 +26,7 @@ rm -f /etc/systemd/system/agcompat.service
 systemctl daemon-reload 2>/dev/null
 
 echo "== 2. 停进程内代理 =="
-node "$ENGINE/bin/agarmor.mjs" divert stop 2>/dev/null && ok "divert 已停" || wa "divert 未在运行"
+node "$ENGINE/bin/agcompat.mjs" divert stop 2>/dev/null && ok "divert 已停" || wa "divert 未在运行"
 
 echo "== 3. 撤销 profile =="
 if [ -z "$BINARY" ]; then

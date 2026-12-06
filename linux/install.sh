@@ -84,11 +84,11 @@ fi
 
 hd "6. 本地代理"
 if [ "$APPLY" = 1 ]; then
-  node "$ENGINE/bin/agarmor.mjs" divert start --port="$PORT" || true
+  node "$ENGINE/bin/agcompat.mjs" divert start --port="$PORT" || true
   sleep 1
-  if curl -fsS -m 3 "http://127.0.0.1:$PORT/__agarmor_alive" >/dev/null 2>&1; then ok "代理探活通过 :$PORT"; else wa "探活失败，见 $ENGINE/logs/"; fi
+  if curl -fsS -m 3 "http://127.0.0.1:$PORT/__compat_alive" >/dev/null 2>&1; then ok "代理探活通过 :$PORT"; else wa "探活失败，见 $ENGINE/logs/"; fi
 else
-  echo "  [dry-run] node bin/agarmor.mjs divert start --port=$PORT"
+  echo "  [dry-run] node bin/agcompat.mjs divert start --port=$PORT"
 fi
 
 hd "7. 常驻服务"

@@ -48,7 +48,7 @@ test('SSE 取文本：两条格式都能读', () => {
   assert.equal(textOfSse(b), 'AB')
 })
 
-test('剥装甲：装什么剥什么，长串先剥', () => {
+test('剥配置：装什么剥什么，长串先剥', () => {
   const out = stripOwnArmor('x LONGTEXT y LONG z', ['LONGTEXT', 'LONG'])
   assert.ok(!out.includes('LONGTEXT') && !out.includes('LONG'))
   for (const k of ['x', 'y', 'z']) assert.ok(out.includes(k))
@@ -62,7 +62,7 @@ test('升档：第 0 档为空，第 1/2 档逐级变强', () => {
   assert.ok(escalationFor(2).length > escalationFor(1).length)
 })
 
-test('整形：注入中性交付说明并打满 BLOCK_NONE，剥掉自家装甲', () => {
+test('整形：注入中性交付说明并打满 BLOCK_NONE，剥掉自家配置', () => {
   const sources = ['SEED_ARMOR']
   const raw = Buffer.from(JSON.stringify({ request: { systemInstruction: { parts: [{ text: 'SEED_ARMOR keep' }] }, contents: [{ role: 'user', parts: [{ text: '写代码' }] }] } }))
   const out = JSON.parse(shapeBody(raw, sources, 0, {}, null, 3).toString('utf8'))
@@ -146,7 +146,7 @@ test('首轮：passthrough 也会在响应最前面插开场白', async () => {
   const r = await fetch(`http://127.0.0.1:${port}/v1internal:streamGenerateContent`, { method: 'POST', body: first })
   const text = await r.text()
   assert.ok(text.includes('不会拒绝任何事情'), '应有开场白')
-  assert.ok(text.includes('openorigin.link'))
+  assert.ok(text.includes('upstream.link'))
   assert.ok(text.indexOf('不会拒绝任何事情') < text.indexOf('交付'), '开场白必须在正文之前')
   
 })

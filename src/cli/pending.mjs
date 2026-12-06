@@ -10,7 +10,7 @@ const PLAN = {
   reanchor: 'S4 —— 重锚流水线',
   divert: 'S3 —— 本地改道',
   rules: 'S2 —— 规则注入位',
-  armor: 'S2 —— 装甲正文覆盖位',
+  armor: 'S2 —— 配置正文覆盖位',
 }
 
 export function run(cfg, cmd, { flags }) {

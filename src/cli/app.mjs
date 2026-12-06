@@ -10,7 +10,7 @@ import { status as ideStatus, rollback as ideRollback } from '../layers/ide.mjs'
 import { listening } from '../probe/alive.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const BIN = join(HERE, '..', '..', 'bin', 'agarmor.mjs')
+const BIN = join(HERE, '..', '..', 'bin', 'agcompat.mjs')
 
 /** 改道一致性闸门：asar 指向本地时，代理必须活着。
  *  这道闸就是为了不再出现「asar 改指了 127.0.0.1、代理没起 → 账号初始化 502 → 掉登录」。
@@ -61,10 +61,10 @@ export async function run(cfg, { flags, opts, rest }) {
       await new Promise((r) => setTimeout(r, 2500))
     }
 
-    // 开局先过一致性闸门：宁可退回未装甲，也不要让应用起在一个连不上账号的状态里
+    // 开局先过一致性闸门：宁可退回未配置，也不要让应用起在一个连不上账号的状态里
     const g = await ensureDivertAlive(cfg)
     if (!g.ok) {
-      log.warn('代理救不回来 → 先把 asar 还原成官方原件（掉装甲，但不掉登录）')
+      log.warn('代理救不回来 → 先把 asar 还原成官方原件（掉配置，但不掉登录）')
       try {
         const r = ideRollback(cfg)
         log.warn('asar 已还原：' + (r.ok ? 'ok' : (r.why || 'failed')))

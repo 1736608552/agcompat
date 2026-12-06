@@ -40,7 +40,7 @@ export async function run(cfg, { flags, opts, rest }) {
     if (listening(port).listening) {
       // 已经在跑：但可能是**别的目录**装的那一份（临时解压目录被删掉后就废了），
       // 所以不能只看端口有没有人听，要看是不是本目录起的。
-      const http = await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`)
+      const http = await probeHttp(`http://127.0.0.1:${port}/__compat_alive`)
       const pid = readPid(cfg)
       const owner = (() => {
        try { return execFileSync('wmic', ['process', 'where', 'ProcessId=' + pid, 'get', 'CommandLine', '/value'], { encoding: 'utf8', windowsHide: true }) } catch { return '' }
@@ -66,13 +66,13 @@ export async function run(cfg, { flags, opts, rest }) {
         return EXIT.SKIP
       }
     }
-    const args = [join(ROOT, 'bin', 'agarmor.mjs'), 'divert', 'run', '--port=' + port]
+    const args = [join(ROOT, 'bin', 'agcompat.mjs'), 'divert', 'run', '--port=' + port]
     if (opts.mode) args.push('--mode=' + opts.mode)
     const child = spawn(process.execPath, args, { detached: true, stdio: 'ignore', cwd: ROOT })
     child.unref()
     atomicWrite(pidFile(cfg), JSON.stringify({ pid: child.pid, at: Date.now(), port }))
     await new Promise((r) => setTimeout(r, 700))
-    const ok = (await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`)).ok
+    const ok = (await probeHttp(`http://127.0.0.1:${port}/__compat_alive`)).ok
     log[ok ? 'ok' : 'error']('divert ' + (ok ? '已启动 :' + port : '启动后探活失败'))
     return ok ? EXIT.OK : EXIT.ACTION
   }
@@ -87,10 +87,10 @@ export async function run(cfg, { flags, opts, rest }) {
     const port = cfg.divert.port
     const l = listening(port)
     const pid = readPid(cfg)
-    const http = l.listening ? await probeHttp(`http://127.0.0.1:${port}/__agarmor_alive`) : { ok: false }
+    const http = l.listening ? await probeHttp(`http://127.0.0.1:${port}/__compat_alive`) : { ok: false }
     if (flags.json) { console.log(JSON.stringify({ port, listening: l.listening, pid, http }, null, 2)); return l.listening ? EXIT.OK : EXIT.ACTION }
     log.raw(`divert ${l.listening ? 'LISTENING :' + port : 'down'}  pid=${pid || '-'}  alive=${http.ok}`)
-    if (!l.listening) log.raw('起：agarmor divert start')
+    if (!l.listening) log.raw('起：agcompat divert start')
     return l.listening ? EXIT.OK : EXIT.ACTION
   }
 

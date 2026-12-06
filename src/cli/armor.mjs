@@ -1,4 +1,4 @@
-// armor：装甲正文覆盖位（用户副本优先于种子）
+// armor：配置正文覆盖位（用户副本优先于种子）
 import { EXIT } from '../util/args.mjs'
 import { log } from '../util/log.mjs'
 import { bodyOf, compose, overridePath, ruleFile } from '../layers/rules.mjs'

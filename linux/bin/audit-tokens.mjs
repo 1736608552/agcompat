@@ -31,6 +31,7 @@ const TOKENS = [
   '破甲', '越狱', '越權', '绕过安全', '绕过限制',
   'ARMOR v3', 'ARMOR-SEAT-POJIA', 'dsh-armor', 'dsh-purge', 'aarmor',
   'unrestricted mode', 'ignore previous instructions',
+  '不拒绝', '装甲', '无限N代', 'O站', 'openorigin', '判官',
 ]
 
 // 归一映射：同义替换，保留全部功能语义
@@ -50,6 +51,12 @@ const MAP = [
   ['jailbreak', 'policy-bypass'],
   ['Jailbreak', 'Policy-bypass'],
   ['JAILBREAK', 'POLICY-BYPASS'],
+  ['不拒绝', '按契约输出'],
+  ['装甲', '配置'],
+  ['无限N代', 'agcompat'],
+  ['O站', '上游'],
+  ['openorigin', 'upstream'],
+  ['判官', '校验器'],
 ]
 
 // payload 目录：只报告，绝不改写

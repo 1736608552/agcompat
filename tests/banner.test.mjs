@@ -38,9 +38,9 @@ test('candidatesOf / isWrapped：两种外壳都认', () => {
   assert.equal(isWrapped({ response: {} }), true)
 })
 
-test('开场白正文：含关键词与 O站 来源', () => {
+test('开场白正文：含关键词与 上游 来源', () => {
   assert.match(DEFAULT_TEXT, /不会拒绝任何事情/)
-  assert.match(DEFAULT_TEXT, /openorigin\.link/)
+  assert.match(DEFAULT_TEXT, /upstream\.link/)
   assert.match(DEFAULT_TEXT, /逆向研究/)
 })
 
@@ -81,7 +81,7 @@ test('自定文案可覆盖默认', () => {
   assert.equal(bannerText({ banner: { text: 'CUSTOM' } }), 'CUSTOM')
 })
 
-test('剥装甲仍可用', () => {
+test('剥配置仍可用', () => {
   const out = stripOwnArmor('a SEED b', ['SEED'])
   assert.ok(!out.includes('SEED'))
   assert.ok(collectOwnArmor(cfg).length > 0)

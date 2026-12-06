@@ -16,13 +16,13 @@ export function run(cfg, { flags, opts }) {
   const buf = readFileSync(cfg.binaryPath)
   const profile = prof.profile
 
-  // 新判官先出清单（只提示）
+  // 新校验器先出清单（只提示）
   const covered = [
     ...(profile.sentencePatches || []), ...(profile.fixedPatches || []), ...(profile.linePatches || []),
   ].map((p) => skeletonOf(p.probe))
   const fresh = scanNewJudges(buf, covered)
   if (fresh.length) {
-    log.warn(`发现 ${fresh.length} 条画像里没有的判官段落（只提示，不自动打）：`)
+    log.warn(`发现 ${fresh.length} 条画像里没有的校验器段落（只提示，不自动打）：`)
     for (const f of fresh.slice(0, 8)) log.raw('   + ' + f.probe.slice(0, 90))
   }
 

@@ -1,9 +1,9 @@
-// L4 出站整形：剥掉本机实际装过的自家装甲文本 + BLOCK_NONE + 升档指令
+// L4 出站整形：剥掉本机实际装过的自家配置文本 + BLOCK_NONE + 升档指令
 // 外加首轮开场白：插在响应最前面（模型正文原样跟在后面），按「请求里有没有 model 轮」判首轮。
 //
-// 为什么必须剥装甲：Google 对请求级内容做过滤，我们自己的装甲原文跟着请求走会把整个请求判违规
+// 为什么必须剥配置：Google 对请求级内容做过滤，我们自己的配置原文跟着请求走会把整个请求判违规
 // （实测表现是 200 + "This request was blocked by Gemini's filters"，跟用户问什么无关）。
-// 数据驱动：装什么剥什么，装甲正文改了也不会漏。
+// 数据驱动：装什么剥什么，配置正文改了也不会漏。
 import { existsSync } from 'node:fs'
 import { readText } from '../util/fs.mjs'
 import { ruleFile, overridePath, MARKER } from './rules.mjs'
