@@ -71,7 +71,7 @@ const profile = {
     size: binary.length,
     sha256: sha256File(cfg.binaryPath),
     maxLine: carried.binary?.maxLine ?? 1400,
-    marker: carried.binary?.marker || '**[ARMOR v3]',
+    marker: carried.binary?.marker || '**[Policy v3]',
   },
   asar: {
     relative: cfg.host.asar,

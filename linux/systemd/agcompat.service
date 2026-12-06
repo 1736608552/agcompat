@@ -1,0 +1,22 @@
+[Unit]
+Description=Antigravity CLI request-shaping proxy
+Documentation=file://__ENGINE__/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__ENGINE__
+ExecStart=/usr/bin/env node __ENGINE__/bin/agarmor.mjs divert run --port=__PORT__
+Restart=always
+RestartSec=3
+# 代理只服务本机 CLI，不对外
+Environment=NODE_ENV=production
+Environment=AGCOMPAT_PORT=__PORT__
+StandardOutput=append:__ENGINE__/logs/divert.out.log
+StandardError=append:__ENGINE__/logs/divert.err.log
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

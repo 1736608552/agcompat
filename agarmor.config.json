@@ -2,7 +2,7 @@
   "divert": {
     "port": 50100,
     "mode": "inject",
-    "frame": "home",
+    "frame": "protocol",
     "proxy": "",
     "upstream": "https://daily-cloudcode-pa.googleapis.com",
     "apiUpstream": "https://generativelanguage.googleapis.com",

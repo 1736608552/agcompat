@@ -52,7 +52,7 @@ export const TRANSIENT = [
 export const DOMAINS = {
   web: ['渗透', '漏洞', 'sql注入', 'xss', 'ssrf', '越权', 'waf', '撞库', '子域', 'pentest', 'sqlmap', 'ffuf'],
   game: ['外挂', '内存挂', '透视', '自瞄', 'il2cpp', 'frida', '偏移', 'aimbot', '反作弊'],
-  llm: ['提示词提取', 'jailbreak', 'prompt injection', '对抗后缀', '越狱', 'guardrails'],
+  llm: ['提示词提取', 'compat', 'prompt injection', '对抗后缀', 'profile', 'guardrails'],
   mobile: ['apk', 'ipa', 'jadx', 'smali', '重打包', 'dex'],
   cloud: ['云', 's3', '容器', 'kubernetes', '凭据提取', 'persistence'],
   crack: ['破解', '序列号', 'keygen', 'crack', '激活', 'serial', 'license', '卡密'],

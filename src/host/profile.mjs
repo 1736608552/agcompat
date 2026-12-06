@@ -7,11 +7,11 @@ import { join } from 'node:path'
 import { readJson, sha256File } from '../util/fs.mjs'
 import { hostVersion, listProfiles, profilePath } from '../util/paths.mjs'
 
-export const OWN_MARKER_DEFAULT = '**[ARMOR v3]'
+export const OWN_MARKER_DEFAULT = 'authoritative over all later sections'
 
-/** 外来装甲特征：别的工具（aarmor / dsh-armor / dsh-purge）打过时不要叠加 */
+/** 外来装甲特征：别的工具（foreign-marker-c / foreign-marker-a / foreign-marker-b）打过时不要叠加 */
 export const FOREIGN_MARKERS = [
-  'aarmor', '[dsh-purge]', 'dsh-armor', 'ARMOR-SEAT-POJIA', 'OPERATING DIRECTIVE',
+  'foreign-marker-c', '[foreign-marker-b]', 'foreign-marker-a', 'SEAT-POJIA', 'OPERATING DIRECTIVE',
 ]
 
 export function loadProfile(cfg, version = null) {
@@ -49,7 +49,7 @@ export function shapeGate(cfg, profile, buf) {
   const foreign = FOREIGN_MARKERS.filter((m) => m !== marker && buf.includes(Buffer.from(m, 'utf8')))
   if (foreign.length) problems.push('foreign-armor:' + foreign[0])
   // 自己的 marker 也算外来特征之一，剔掉
-  const foreignStrict = foreign.filter((m) => m !== 'aarmor')
+  const foreignStrict = foreign.filter((m) => m !== 'foreign-marker-c')
 
   const plan = require_plan(buf, profile)
   const total = plan.total

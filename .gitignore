@@ -5,3 +5,7 @@ node_modules/
 profiles/hosts/*/profile.candidate.json
 profiles/hosts/*/profile.json.bak
 *.log
+
+# 移植层运行时产物
+*.pre-patch.bak
+linux/env.sh

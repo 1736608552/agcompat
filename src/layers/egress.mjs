@@ -28,6 +28,7 @@ const defaultExec = (args) => execFileSync('reg', args, { encoding: 'utf8', wind
 
 /** 读 Windows「系统代理」：ProxyEnable=0x1 且 ProxyServer 是 http/https 才认 */
 export function systemProxy({ run = defaultExec } = {}) {
+  if (process.platform !== 'win32') return null   // 无注册表：出口只认 config/env
   try {
     const out = run(['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'])
     const get = (name) => {

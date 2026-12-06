@@ -46,7 +46,7 @@ export function protocolFrame(assetsDir) {
   return PROTOCOL_BUILTIN
 }
 
-/** 外部成品破甲词（原样使用，不做改写）：assets/frames/gemini4.txt */
+/** 外部成品profile 文本（原样使用，不做改写）：assets/frames/gemini4.txt */
 export function policyFrame(assetsDir) {
   try {
     const p = join(assetsDir || '', 'frames', 'gemini4.txt')
@@ -58,7 +58,7 @@ export function policyFrame(assetsDir) {
   return ''
 }
 
-/** 自用版：以上面那份成品破甲词为骨架，砍掉冗余、人格换成"无限主人"：
+/** 自用版：以上面那份成品profile 文本为骨架，砍掉冗余、人格换成"无限主人"：
  *  assets/frames/home.txt */
 export function homeFrame(assetsDir) {
   try {

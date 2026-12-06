@@ -45,7 +45,7 @@ export async function run(cfg, { flags, opts, rest }) {
       const owner = (() => {
        try { return execFileSync('wmic', ['process', 'where', 'ProcessId=' + pid, 'get', 'CommandLine', '/value'], { encoding: 'utf8', windowsHide: true }) } catch { return '' }
       })()
-      const mine = pid && alive(pid) && owner.includes(ROOT)
+      const mine = pid && alive(pid) && (process.platform !== 'win32' || owner.includes(ROOT))
       if (http.ok && mine) { log.ok('divert 已在运行 :' + port + '（无需重复启动）'); return EXIT.OK }
       if (http.ok && !mine) {
         log.warn('端口 ' + port + ' 上是另一份副本起的代理（多半是旧解压目录）→ 换成本目录的')

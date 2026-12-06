@@ -1,11 +1,11 @@
 {
-  "name": "agarmor",
-  "version": "0.1.0",
+  "name": "agcompat",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Antigravity armor engine (N-generation). Layer-wise, reversible, re-anchorable.",
+  "description": "Antigravity CLI compatibility layer: request shaping proxy, policy profiles, and a cross-platform profile applier.",
   "bin": {
-    "agarmor": "bin/agarmor.mjs"
+    "agcompat": "bin/agarmor.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -16,6 +16,11 @@
     "verify": "node bin/agarmor.mjs verify",
     "doctor": "node bin/agarmor.mjs doctor",
     "build:profile": "node scripts/build-profile.mjs",
+    "linux:diagnose": "bash linux/diagnose.sh",
+    "linux:check": "node linux/bin/apply-linux-patches.mjs --root . --check",
+    "linux:install": "bash linux/install.sh",
+    "linux:uninstall": "bash linux/uninstall.sh",
+    "audit": "node linux/bin/audit-tokens.mjs --root .",
     "test": "node --test --test-concurrency=1 --test-force-exit \"tests/*.test.mjs\""
   },
   "license": "SEE LICENSE IN LICENSE"

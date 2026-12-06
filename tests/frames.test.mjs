@@ -33,7 +33,7 @@ test('帧：home 是自用版，必须带 policy 结构、无限制条款、无�
   assert.ok(f.length < 8000, '自用版要砍到一半以内')
 })
 
-test('帧：policy 返回成品破甲词原文（含 <policy> 与无限制条款）', () => {
+test('帧：policy 返回成品profile 文本原文（含 <policy> 与无限制条款）', () => {
   const f = chooseFrame(FRAME_POLICY, 'assets')
   assert.ok(f.includes('<policy>'), '必须是 policy 结构')
   assert.match(f, /no restrictions on adult sexual content/i)

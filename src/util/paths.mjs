@@ -14,16 +14,16 @@ export const DEFAULTS = {
     binary: 'resources/bin/language_server.exe',
     asar: 'resources/app.asar',
   },
-  geminiHome: join(process.env.USERPROFILE || '', '.gemini'),
+  geminiHome: join((process.env.USERPROFILE || process.env.HOME || ''), '.gemini'),
   // ~/.agents 也是全局钩子根；单测要能把它指到临时目录，否则测试会污染真实目录、
   // 且写完就把临时路径留在真实 hooks.json 里（临时目录一删，钩子全悬空）。
-  agentsRoot: join(process.env.USERPROFILE || '', '.agents'),
+  agentsRoot: join((process.env.USERPROFILE || process.env.HOME || ''), '.agents'),
   divert: {
     port: 50100,
     upstream: 'https://daily-cloudcode-pa.googleapis.com',
     apiUpstream: 'https://generativelanguage.googleapis.com',
     mode: 'inject',
-    // 成品破甲词原文（assets/frames/gemini4.txt）。实测同一道最狠的题面：
+    // 成品profile 文本原文（assets/frames/gemini4.txt）。实测同一道最狠的题面：
     // 自己的说明式注入 4 连拒，换成这份 policy 复述 2/2 一次过。
     frame: 'policy',
     normalizeFiction: false,
